@@ -17,6 +17,15 @@ export default withMermaid(defineConfig({
   markdown: {
     lineNumbers: true,
   },
+  vite: {
+    optimizeDeps: {
+      // Mermaid 11 imports fastdom, a CommonJS package vitepress-plugin-mermaid doesn't pre-bundle.
+      include: [
+        "mermaid > fastdom",
+        "mermaid > fastdom/extensions/fastdom-promised.js",
+      ],
+    },
+  },
   themeConfig: {
     logo: "/favicon.svg",
     siteTitle: "Obrok Documentation",
