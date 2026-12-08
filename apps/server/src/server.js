@@ -52,7 +52,6 @@ const start = async () => {
     }
   }
 
-  mongoose.set("sanitizeFilter", true);
   await mongoose.connect(process.env.DATABASE_URI);
   console.log("Connected to MongoDB");
 
