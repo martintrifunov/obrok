@@ -30,10 +30,10 @@ export class ChainController {
 
   generateReport = async (req, res) => {
     const csv = await this.chainService.generateReport();
-    res.setHeader("Content-Type", "text/csv");
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
     res.setHeader(
       "Content-Disposition",
-      "attachment; filename=ChainsReport.csv",
+      'attachment; filename="ChainsReport.csv"',
     );
     res.status(200).end(csv);
   };

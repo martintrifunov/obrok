@@ -133,13 +133,49 @@ describe("ReportService", () => {
     expect(await fs.readdir(reportsDir)).toEqual([]);
   });
 
-  it("marks the job failed when generation throws", async () => {
+  it("marks the job failed with a safe message when generation throws", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
     marketRepository.findAllForReport.mockRejectedValue(new Error("db down"));
 
     const { jobId } = await sut.createJob("admin", {});
     const job = await waitForSettled(repo, jobId);
 
-    expect(job).toMatchObject({ status: "FAILED", error: "db down" });
+    expect(job).toMatchObject({
+      status: "FAILED",
+      error: "Report generation failed.",
+    });
+  });
+
+  it("neutralizes spreadsheet formula cells in generated CSV", async () => {
+    marketRepository.findAllForReport.mockResolvedValue([
+      {
+        name: "=HYPERLINK(\"http://evil\")",
+        location: [42, 21.4],
+        chain: { name: "+Chain" },
+        marketProducts: [{ product: { title: "@SUM(1+1)" }, price: 50 }],
+      },
+    ]);
+
+    const { jobId } = await sut.createJob("admin", {});
+    const job = await waitForSettled(repo, jobId);
+    const csv = await fs.readFile(path.join(reportsDir, job.artifact), "utf-8");
+
+    expect(csv).toContain("'=HYPERLINK");
+    expect(csv).toContain("'+Chain");
+    expect(csv).toContain("'@SUM(1+1)");
+  });
+
+  it("refuses path traversal in downloadReport artifact names", async () => {
+    repo.jobs.set("j-trav", {
+      _id: "j-trav",
+      requestedBy: "admin",
+      status: "COMPLETED",
+      artifact: "../../etc/passwd",
+    });
+
+    await expect(sut.downloadReport("j-trav", "admin")).rejects.toThrow(
+      NotFoundError,
+    );
   });
 
   describe("cancelJob", () => {
