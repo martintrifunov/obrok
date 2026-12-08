@@ -4,6 +4,7 @@ import { withParsedPrices } from "../utils/parsePrice.js";
 import { resolveAllowedScraperUrl } from "../utils/validateScraperUrl.js";
 
 const INDEX_URL = "https://ramstore.com.mk/marketi/";
+const MAX_PAGES = 500;
 const NAV_TIMEOUT_MS = Number.parseInt(
   process.env.SCRAPER_NAV_TIMEOUT_MS ?? "90000",
   10,
@@ -248,7 +249,7 @@ export class RamstoreScraper extends BaseScraper {
     let hasNextPage = true;
     let pageCount = 1;
 
-    while (hasNextPage) {
+    while (hasNextPage && pageCount <= MAX_PAGES) {
       const products = withParsedPrices(
         await page.evaluate(extractProductsFromTable, {
           tableSelector: "table.dataTable, table",

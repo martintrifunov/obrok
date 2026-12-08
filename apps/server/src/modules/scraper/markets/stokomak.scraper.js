@@ -4,6 +4,7 @@ import { withParsedPrices } from "../utils/parsePrice.js";
 import { resolveAllowedScraperUrl } from "../utils/validateScraperUrl.js";
 
 const INDEX_URL = "https://stokomak.proverkanaceni.mk/";
+const MAX_PAGES = 500;
 
 export class StokomakScraper extends BaseScraper {
   get chainName() {
@@ -62,10 +63,12 @@ export class StokomakScraper extends BaseScraper {
   async fetchProducts(page, storeUrl, previousUpdateString) {
     const allProducts = [];
     let currentUrl = resolveAllowedScraperUrl(storeUrl, INDEX_URL);
+    const visitedUrls = new Set();
     let pageUpdateString = null;
     let isFirstPage = true;
 
-    while (currentUrl) {
+    while (currentUrl && !visitedUrls.has(currentUrl) && visitedUrls.size < MAX_PAGES) {
+      visitedUrls.add(currentUrl);
       await page.goto(currentUrl, { waitUntil: "domcontentloaded" });
 
       if (isFirstPage) {

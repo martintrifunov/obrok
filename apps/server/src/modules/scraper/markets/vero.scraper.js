@@ -4,6 +4,7 @@ import { withParsedPrices } from "../utils/parsePrice.js";
 import { resolveAllowedScraperUrl } from "../utils/validateScraperUrl.js";
 
 const INDEX_URL = "https://pricelist.vero.com.mk/";
+const MAX_PAGES = 500;
 
 export class VeroScraper extends BaseScraper {
   get chainName() {
@@ -60,10 +61,12 @@ export class VeroScraper extends BaseScraper {
   async fetchProducts(page, storeUrl, previousUpdateString) {
     const allProducts = [];
     let currentUrl = resolveAllowedScraperUrl(storeUrl, INDEX_URL);
+    const visitedUrls = new Set();
     let pageUpdateString = null;
     let isFirstPage = true;
 
-    while (currentUrl) {
+    while (currentUrl && !visitedUrls.has(currentUrl) && visitedUrls.size < MAX_PAGES) {
+      visitedUrls.add(currentUrl);
       await page.goto(currentUrl, { waitUntil: "domcontentloaded" });
 
       if (isFirstPage) {
