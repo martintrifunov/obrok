@@ -37,6 +37,7 @@ export class ScraperService {
     imageRepository,
     geocoderService,
     orphanProductService = null,
+    priceHistoryRepository = null,
   ) {
     this.chainRepository = chainRepository;
     this.marketRepository = marketRepository;
@@ -45,6 +46,7 @@ export class ScraperService {
     this.imageRepository = imageRepository;
     this.geocoderService = geocoderService;
     this.orphanProductService = orphanProductService;
+    this.priceHistoryRepository = priceHistoryRepository;
     this.legacyPriceRowsBackfilled = false;
     this.orphanProductsSwept = false;
   }
@@ -351,10 +353,22 @@ export class ScraperService {
         }));
 
       const seenAt = new Date();
+      const existingPrices = this.priceHistoryRepository
+        ? await this.marketProductRepository.findPricesByMarket?.(marketDoc._id)
+        : null;
       const previousCount = await this.marketProductRepository.countSeenInLatestScrape(
         marketDoc._id,
       );
       await this.marketProductRepository.bulkUpsert(marketProducts, { seenAt });
+      if (this.priceHistoryRepository) {
+        const deltas = marketProducts.map(({ market, product, price }) => ({
+          market,
+          product,
+          price,
+          previousPrice: existingPrices?.get(String(product)) ?? null,
+        }));
+        await this.priceHistoryRepository.recordDeltas(deltas, { recordedAt: seenAt });
+      }
       await this.#removeStalePrices({
         name,
         marketDoc,

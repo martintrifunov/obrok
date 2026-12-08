@@ -250,4 +250,17 @@ export class MarketProductRepository {
   async deleteByProduct(productId) {
     return MarketProductModel.deleteMany({ product: productId }).exec();
   }
+
+  /**
+   * Returns a map of productId -> current price for a market.
+   * @param {unknown} marketId
+   * @returns {Promise<Map<string, number>>}
+   */
+  async findPricesByMarket(marketId) {
+    const docs = await MarketProductModel.find({ market: marketId })
+      .select("product price")
+      .lean()
+      .exec();
+    return new Map(docs.map((d) => [String(d.product), d.price]));
+  }
 }

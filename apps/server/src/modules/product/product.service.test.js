@@ -52,6 +52,12 @@ const mockImageService = {
   deleteIfUnused: vi.fn(),
 };
 
+const mockPriceHistoryRepository = {
+  recordDeltas: vi.fn().mockResolvedValue({ insertedCount: 1 }),
+  findByProduct: vi.fn().mockResolvedValue([]),
+  deleteByProduct: vi.fn().mockResolvedValue({ deletedCount: 0 }),
+};
+
 const makeSut = () =>
   new ProductService(
     mockProductRepository,
@@ -60,6 +66,7 @@ const makeSut = () =>
     mockMarketProductRepository,
     mockProductEmbeddingRepository,
     mockImageService,
+    mockPriceHistoryRepository,
   );
 
 beforeEach(() => vi.clearAllMocks());
@@ -375,7 +382,36 @@ describe("ProductService", () => {
 
       await sut.deleteProduct("p1");
 
+      expect(mockPriceHistoryRepository.deleteByProduct).toHaveBeenCalledWith("p1");
       expect(mockImageService.deleteIfUnused).toHaveBeenCalledWith("img1");
+    });
+  });
+
+  describe("getPriceHistory", () => {
+    it("throws NotFoundError if product does not exist", async () => {
+      mockProductRepository.findById.mockResolvedValue(null);
+      const sut = makeSut();
+      await expect(sut.getPriceHistory("p1")).rejects.toThrow(NotFoundError);
+    });
+
+    it("returns history entries and discount summary for an existing product", async () => {
+      mockProductRepository.findById.mockResolvedValue({ _id: "p1", title: "Млеко" });
+      const entries = [
+        { price: 100, previousPrice: null, recordedAt: new Date("2026-01-01") },
+        { price: 80, previousPrice: 100, recordedAt: new Date("2026-01-10") },
+      ];
+      mockPriceHistoryRepository.findByProduct.mockResolvedValue(entries);
+      const sut = makeSut();
+
+      const res = await sut.getPriceHistory("p1", { marketId: "m1", days: 90 });
+
+      expect(mockPriceHistoryRepository.findByProduct).toHaveBeenCalledWith("p1", {
+        marketId: "m1",
+        days: 90,
+      });
+      expect(res.history).toEqual(entries);
+      expect(res.summary.discountStatus).toBe("real-discount");
+      expect(res.summary.lastChangePercent).toBe(-20);
     });
   });
 });

@@ -9,6 +9,7 @@ import {
   createProductSchema,
   updateProductSchema,
   categoriesQuerySchema,
+  priceHistoryQuerySchema,
 } from "./product.schema.js";
 
 const router = Router();
@@ -22,6 +23,12 @@ router.get(
   "/categories",
   validateRequest(categoriesQuerySchema, "query"),
   productController.getCategories,
+);
+router.get(
+  "/:id/price-history",
+  validateRequest(idSchema, "params"),
+  validateRequest(priceHistoryQuerySchema, "query"),
+  productController.getPriceHistory,
 );
 router.get(
   "/:id",

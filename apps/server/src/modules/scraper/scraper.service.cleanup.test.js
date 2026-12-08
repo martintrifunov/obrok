@@ -218,3 +218,46 @@ describe("stores that leave the chain's list", () => {
     expect(repos.marketProduct.deleteScrapedByMarkets).not.toHaveBeenCalled();
   });
 });
+
+describe("ScraperService price history deltas", () => {
+  it("reads existing prices before bulkUpsert and passes them to priceHistoryRepository.recordDeltas", async () => {
+    const repos = makeRepos({ previousCount: 2 });
+    repos.marketProduct.findPricesByMarket = vi
+      .fn()
+      .mockResolvedValue(new Map([["p-P0", 10], ["p-P1", 15]]));
+    const priceHistory = { recordDeltas: vi.fn().mockResolvedValue({ insertedCount: 1 }) };
+
+    const sut = new ScraperService(
+      repos.chain,
+      repos.market,
+      repos.product,
+      repos.marketProduct,
+      repos.image,
+      repos.geocoder,
+      repos.orphans,
+      priceHistory,
+    );
+
+    await sut.runForMarket(
+      makeScraper({
+        upToDate: false,
+        products: [
+          { title: "P0", price: 10, category: "Општо" },
+          { title: "P1", price: 12, category: "Општо" },
+          { title: "P2", price: 25, category: "Општо" },
+        ],
+        newUpdateDate: new Date(),
+      }),
+    );
+
+    expect(repos.marketProduct.findPricesByMarket).toHaveBeenCalledWith("m1");
+    expect(priceHistory.recordDeltas).toHaveBeenCalledTimes(1);
+    const [deltas, opts] = priceHistory.recordDeltas.mock.calls[0];
+    expect(opts.recordedAt).toBeInstanceOf(Date);
+    expect(deltas).toEqual([
+      { market: "m1", product: "p-P0", price: 10, previousPrice: 10 },
+      { market: "m1", product: "p-P1", price: 12, previousPrice: 15 },
+      { market: "m1", product: "p-P2", price: 25, previousPrice: null },
+    ]);
+  });
+});

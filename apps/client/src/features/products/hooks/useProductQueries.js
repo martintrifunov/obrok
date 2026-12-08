@@ -5,6 +5,7 @@ export const productKeys = {
   all: ["products"],
   list: (filters) => [...productKeys.all, "list", filters],
   detail: (id) => [...productKeys.all, "detail", id],
+  priceHistory: (id, params) => [...productKeys.all, "price-history", id, params],
 };
 
 export function useProduct(id) {
@@ -92,6 +93,23 @@ export function useCategories(marketId) {
         : `/products/categories`;
       return fetchPrivate(url);
     },
+  });
+}
+
+export function useProductPriceHistory(
+  productId,
+  { marketId, days = 90 } = {},
+  options = {},
+) {
+  return useQuery({
+    queryKey: productKeys.priceHistory(productId, { marketId, days }),
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (marketId) params.append("marketId", marketId);
+      if (days) params.append("days", String(days));
+      return fetchPrivate(`/products/${productId}/price-history?${params}`);
+    },
+    enabled: !!productId && (options.enabled ?? true),
   });
 }
 

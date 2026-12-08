@@ -1,8 +1,14 @@
 export class OrphanProductService {
-  constructor(productRepository, marketProductRepository, productEmbeddingRepository) {
+  constructor(
+    productRepository,
+    marketProductRepository,
+    productEmbeddingRepository,
+    priceHistoryRepository = null,
+  ) {
     this.productRepository = productRepository;
     this.marketProductRepository = marketProductRepository;
     this.productEmbeddingRepository = productEmbeddingRepository;
+    this.priceHistoryRepository = priceHistoryRepository;
   }
 
   /**
@@ -23,6 +29,7 @@ export class OrphanProductService {
     if (!deletable.length) return 0;
 
     await this.productEmbeddingRepository.deleteByProducts(deletable);
+    await this.priceHistoryRepository?.deleteByProducts(deletable);
     const { deletedCount } = await this.productRepository.deleteScraperMadeByIds(deletable);
     return deletedCount;
   }

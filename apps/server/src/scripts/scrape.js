@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import { ChainRepository } from "../modules/chain/chain.repository.js";
 import { ProductRepository } from "../modules/product/product.repository.js";
 import { MarketProductRepository } from "../modules/product/market-product.repository.js";
+import { PriceHistoryRepository } from "../modules/product/price-history.repository.js";
 import { MarketRepository } from "../modules/market/market.repository.js";
 import { ImageRepository } from "../modules/image/image.repository.js";
 import { GeocoderService } from "../modules/scraper/geocoder.service.js";
@@ -51,6 +52,7 @@ async function main() {
   const productRepository = new ProductRepository();
 
   const marketProductRepository = new MarketProductRepository();
+  const priceHistoryRepository = new PriceHistoryRepository();
   const scraperService = new ScraperService(
     new ChainRepository(),
     new MarketRepository(),
@@ -58,7 +60,13 @@ async function main() {
     marketProductRepository,
     new ImageRepository(),
     new GeocoderService(),
-    new OrphanProductService(productRepository, marketProductRepository, productEmbeddingRepository),
+    new OrphanProductService(
+      productRepository,
+      marketProductRepository,
+      productEmbeddingRepository,
+      priceHistoryRepository,
+    ),
+    priceHistoryRepository,
   );
 
   // Start total timer
