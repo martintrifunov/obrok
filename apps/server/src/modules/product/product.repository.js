@@ -58,6 +58,10 @@ export class ProductRepository {
       .exec();
   }
 
+  async exists(id) {
+    return Boolean(await ProductModel.exists({ _id: id }).exec());
+  }
+
   async create(data) {
     return ProductModel.create(data);
   }

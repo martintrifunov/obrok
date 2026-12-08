@@ -128,12 +128,17 @@ export class SearchService {
    */
   async #vectorSearch(queryEmbedding, marketId, keywordHits) {
     try {
-      const hits = marketId
-        ? await this.vectorIndex.search(queryEmbedding, {
+      let hits;
+      if (marketId) {
+        hits = await this.vectorIndex.search(queryEmbedding, {
           k: VECTOR_LIMIT,
           productIds: await this.searchRepository.findMarketProductIds(marketId),
-        })
-        : ((await this.#nearestPriced(queryEmbedding, VECTOR_OVERFETCH)) ?? []).slice(0, VECTOR_LIMIT);
+        });
+      } else {
+        const nearest = await this.#nearestPriced(queryEmbedding, VECTOR_OVERFETCH);
+        if (nearest === null) return [];
+        hits = nearest.slice(0, VECTOR_LIMIT);
+      }
 
       const seen = new Set(hits.map((h) => h.productId));
       const unscored = keywordHits.map((h) => h.productId).filter((id) => !seen.has(id));

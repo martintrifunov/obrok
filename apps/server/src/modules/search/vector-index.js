@@ -127,7 +127,7 @@ export class VectorIndex {
 
   /** Reloads a loaded index if embeddings changed since the last load. */
   async refreshIfStale() {
-    if (!this.isReady()) return;
+    if (!this.isReady() || this.closed) return;
     try {
       const version = await this.repository.latestVersion();
       if (version !== this.version) await this.load();

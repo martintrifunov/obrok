@@ -97,6 +97,7 @@ describe("SearchService", () => {
 
     const result = await service.search({ q: "леб", page: 1, limit: 10 });
     expect(result.data).toEqual([]);
+    expect(vectorIndex.search).toHaveBeenCalledTimes(1);
 
     const ingredient = await service.findIngredientCandidates("леб");
     expect(ingredient).toBeNull();

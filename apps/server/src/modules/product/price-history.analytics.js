@@ -74,10 +74,14 @@ export const summarizePriceHistory = (entries) => {
       marketSeries.length >= 2 ? marketSeries[marketSeries.length - 2] : null;
     const priorBaseline =
       marketSeries.length >= 3 ? marketSeries[marketSeries.length - 3] : null;
+    const priorDeltaMs = prior
+      ? latestTime - new Date(prior.recordedAt).getTime()
+      : Number.NaN;
     const priorRaisedRecently =
       prior &&
       priorBaseline &&
-      latestTime - new Date(prior.recordedAt).getTime() <= PRE_DISCOUNT_WINDOW_MS &&
+      priorDeltaMs >= 0 &&
+      priorDeltaMs <= PRE_DISCOUNT_WINDOW_MS &&
       prior.price > priorBaseline.price &&
       currentPrice >= priorBaseline.price * 0.98;
 

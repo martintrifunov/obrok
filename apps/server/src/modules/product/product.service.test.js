@@ -388,6 +388,23 @@ describe("ProductService", () => {
   });
 
   describe("getPriceHistory", () => {
+    it("uses lightweight exists check when available and throws NotFoundError if missing", async () => {
+      const repoWithExists = { ...mockProductRepository, exists: vi.fn().mockResolvedValue(false) };
+      const sut = new ProductService(
+        repoWithExists,
+        mockMarketRepository,
+        mockImageRepository,
+        mockMarketProductRepository,
+        mockProductEmbeddingRepository,
+        mockImageService,
+        mockPriceHistoryRepository,
+      );
+
+      await expect(sut.getPriceHistory("p1")).rejects.toThrow(NotFoundError);
+      expect(repoWithExists.exists).toHaveBeenCalledWith("p1");
+      expect(repoWithExists.findById).not.toHaveBeenCalled();
+    });
+
     it("throws NotFoundError if product does not exist", async () => {
       mockProductRepository.findById.mockResolvedValue(null);
       const sut = makeSut();

@@ -190,8 +190,11 @@ export class ProductService {
    * @param {{ marketId?: string, days?: number }} [options]
    */
   async getPriceHistory(id, { marketId, days } = {}) {
-    const product = await this.productRepository.findById(id);
-    if (!product) throw new NotFoundError(`No product matches ID ${id}.`);
+    const exists =
+      typeof this.productRepository.exists === "function"
+        ? await this.productRepository.exists(id)
+        : Boolean(await this.productRepository.findById(id));
+    if (!exists) throw new NotFoundError(`No product matches ID ${id}.`);
 
     const history = this.priceHistoryRepository
       ? await this.priceHistoryRepository.findByProduct(id, { marketId, days })
