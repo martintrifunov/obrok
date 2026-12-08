@@ -1,0 +1,28 @@
+FROM node:24-alpine
+
+LABEL org.opencontainers.image.source=https://github.com/martintrifunov/obrok
+
+WORKDIR /app
+
+RUN apk add --no-cache \
+    chromium \
+    nss \
+    freetype \
+    harfbuzz \
+    ca-certificates \
+    ttf-freefont \
+    udev
+
+# Use the Alpine Chromium above; Puppeteer 25 reads PUPPETEER_SKIP_DOWNLOAD.
+ENV PUPPETEER_SKIP_DOWNLOAD=true
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
+
+COPY package.json package-lock.json ./
+
+RUN npm ci --omit=dev
+
+COPY --chown=node:node . .
+
+USER node
+
+ENTRYPOINT ["node", "./src/scraper-worker.js"]

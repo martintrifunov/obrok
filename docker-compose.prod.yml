@@ -28,6 +28,7 @@ services:
     depends_on:
       - api
       - osrm
+      - osrm-foot
     networks:
       - obrok_prod_net
     command: "/bin/sh -c 'while :; do sleep 12h & wait $${!}; nginx -s reload; done & nginx -g \"daemon off;\"'"
@@ -52,8 +53,20 @@ services:
     security_opt:
       - no-new-privileges:true
     volumes:
-      - ./data/map:/data:ro
+      - ./data/map/car:/data:ro
     command: osrm-routed --algorithm mld --port 5001 /data/macedonia-latest.osrm
+    networks:
+      - obrok_prod_net
+
+  osrm-foot:
+    container_name: obrok_osrm_foot
+    image: osrm/osrm-backend
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./data/map/foot:/data:ro
+    command: osrm-routed --algorithm mld --port 5002 /data/macedonia-latest.osrm
     networks:
       - obrok_prod_net
 
@@ -75,6 +88,30 @@ services:
     volumes:
       - ./apps/server/src/uploads:/app/src/uploads
       - obrok_reports:/app/src/data/reports
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - obrok_prod_net
+
+  scraper:
+    container_name: obrok_scraper
+    image: ghcr.io/martintrifunov/obrok-scraper:${OBROK_TAG:-local}
+    build:
+      context: ./apps/server
+      dockerfile: Dockerfile.scraper
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    # Cap Chromium memory so a scraper spike cannot starve the API or MongoDB.
+    mem_limit: 1536m
+    init: true
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+    volumes:
+      - ./apps/server/src/uploads:/app/src/uploads
     depends_on:
       db:
         condition: service_healthy

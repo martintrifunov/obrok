@@ -27,6 +27,7 @@ const registerShutdown = (server, cronTasks) => {
     }, SHUTDOWN_TIMEOUT_MS).unref();
 
     server.close(async () => {
+      await vectorIndex.close();
       await mongoose.disconnect();
       process.exit(0);
     });
@@ -67,10 +68,20 @@ const start = async () => {
   if (aborted > 0) console.log(`Marked ${aborted} interrupted report job(s) as aborted.`);
   await reportService.cleanupStaleReports();
 
-  const cronTasks = [
-    startScraperCron(scraperService, embeddingService, productEmbeddingRepository, featureFlagService, vectorIndex),
-    startAnalyticsCron(analyticsService),
-  ];
+  const cronTasks = [startAnalyticsCron(analyticsService)];
+  // Production runs the scraper in a dedicated container (scraper-worker.js)
+  // so Chromium stays isolated from the live API. Opt in for single-process runs.
+  if (process.env.ENABLE_EMBEDDED_SCRAPER === "true") {
+    cronTasks.push(
+      startScraperCron(
+        scraperService,
+        embeddingService,
+        productEmbeddingRepository,
+        featureFlagService,
+        vectorIndex,
+      ),
+    );
+  }
 
   const server = app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
   // Search works keyword-only until the index is ready.

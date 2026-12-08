@@ -12,7 +12,21 @@ trap 'rm -f "$tmp_pbf"' EXIT
 wget -O "$tmp_pbf" "https://download.geofabrik.de/europe/$pbf"
 mv -f "$tmp_pbf" "$map_dir/$pbf"
 
-# Preprocess the data
-docker run -t -v "$(pwd)/data/map:/data" osrm/osrm-backend osrm-extract -p /opt/car.lua "/data/$pbf"
-docker run -t -v "$(pwd)/data/map:/data" osrm/osrm-backend osrm-partition /data/macedonia-latest.osrm
-docker run -t -v "$(pwd)/data/map:/data" osrm/osrm-backend osrm-customize /data/macedonia-latest.osrm
+build_profile() {
+  local profile="$1"
+  local lua="$2"
+  local profile_dir="$map_dir/$profile"
+
+  mkdir -p "$profile_dir"
+  cp "$map_dir/$pbf" "$profile_dir/$pbf"
+
+  docker run --rm -v "$(pwd)/data/map/$profile:/data" osrm/osrm-backend osrm-extract -p "$lua" "/data/$pbf"
+  docker run --rm -v "$(pwd)/data/map/$profile:/data" osrm/osrm-backend osrm-partition /data/macedonia-latest.osrm
+  docker run --rm -v "$(pwd)/data/map/$profile:/data" osrm/osrm-backend osrm-customize /data/macedonia-latest.osrm
+
+  rm -f "$profile_dir/$pbf"
+}
+
+# Build separate graphs for driving and walking so pedestrians aren't routed on car roads.
+build_profile "car" "/opt/car.lua"
+build_profile "foot" "/opt/foot.lua"

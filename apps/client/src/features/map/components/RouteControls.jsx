@@ -2,12 +2,10 @@ import { Button, IconButton, Stack, styled } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import DirectionsWalkIcon from "@mui/icons-material/DirectionsWalk";
 import DirectionsCarIcon from "@mui/icons-material/DirectionsCar";
-import DirectionsBikeIcon from "@mui/icons-material/DirectionsBike";
 
 const ROUTING_MODES = [
   { mode: "walking", label: "Пешки", Icon: DirectionsWalkIcon },
   { mode: "car", label: "Со автомобил", Icon: DirectionsCarIcon },
-  { mode: "cycling", label: "Со велосипед", Icon: DirectionsBikeIcon },
 ];
 
 const RouteControls = ({ routingMode, onRoutingModeChange, onCancel, isMobile }) => (

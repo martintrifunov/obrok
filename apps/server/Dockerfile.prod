@@ -4,18 +4,8 @@ LABEL org.opencontainers.image.source=https://github.com/martintrifunov/obrok
 
 WORKDIR /app
 
-RUN apk add --no-cache \
-    chromium \
-    nss \
-    freetype \
-    harfbuzz \
-    ca-certificates \
-    ttf-freefont \
-    udev
-
-# Use the Alpine Chromium below; Puppeteer 25 reads PUPPETEER_SKIP_DOWNLOAD (the old name is ignored).
+# Chromium lives in Dockerfile.scraper; the API container never launches a browser.
 ENV PUPPETEER_SKIP_DOWNLOAD=true
-ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
 
 COPY package.json package-lock.json ./
 

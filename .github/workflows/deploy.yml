@@ -53,10 +53,10 @@ jobs:
 
       - name: Build and push images
         run: |
-          # The api service reads .env at runtime; compose only needs the file to exist here.
+          # The api and scraper services read .env at runtime; compose only needs the file to exist here.
           touch .env
-          docker compose -f docker-compose.prod.yml build nginx api
-          docker compose -f docker-compose.prod.yml push nginx api
+          docker compose -f docker-compose.prod.yml build nginx api scraper
+          docker compose -f docker-compose.prod.yml push nginx api scraper
 
   deploy:
     name: Deploy to Production
@@ -106,7 +106,7 @@ jobs:
             echo "--- Pulling images ---"
             trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
-            docker compose -f docker-compose.prod.yml pull nginx api
+            docker compose -f docker-compose.prod.yml pull nginx api scraper
             docker logout ghcr.io
 
             echo "--- Starting containers ---"
