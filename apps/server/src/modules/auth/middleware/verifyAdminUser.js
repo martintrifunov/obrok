@@ -7,7 +7,7 @@ const verifyAdminUser = (req, res, next) => {
     throw new AppError("Admin configuration is missing.", 500);
   }
 
-  if (req.user !== adminUsername) {
+  if (req.role !== "admin" || req.user !== adminUsername) {
     throw new AppError("Forbidden.", 403);
   }
 

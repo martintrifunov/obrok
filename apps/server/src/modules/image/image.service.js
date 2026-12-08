@@ -1,3 +1,4 @@
+import path from "path";
 import { NotFoundError } from "../../shared/errors/NotFoundError.js";
 import { AppError } from "../../shared/errors/AppError.js";
 import { ValidationError } from "../../shared/errors/ValidationError.js";
@@ -39,9 +40,11 @@ export class ImageService {
       throw new AppError("Uploaded file is not a valid JPEG, PNG, or WebP image.", 400);
     }
 
+    const safeTitle = path.basename(String(file.originalname || file.filename)).slice(0, 200);
+
     try {
       return await this.imageRepository.create({
-        title: file.originalname,
+        title: safeTitle,
         filename: file.filename,
         url: this.fileService.buildUrl(file.filename),
         mimeType: detectedMime,
