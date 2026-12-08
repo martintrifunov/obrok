@@ -107,4 +107,22 @@ describe("KamScraper pricelist parsing", () => {
     ).rejects.toThrow(/Disallowed scraper URL host/);
     expect(globalThis.fetch).not.toHaveBeenCalled();
   });
+
+  it("refuses cross-origin redirects before following them", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      /** @type {any} */ ({
+        ok: false,
+        status: 302,
+        headers: new Headers({ location: "http://169.254.169.254/latest/meta-data/" }),
+      }),
+    );
+
+    await expect(
+      new KamScraper().fetchProducts(null, "https://kam.com.mk/1.pdf", null),
+    ).rejects.toThrow(/Disallowed scraper URL protocol/);
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      "https://kam.com.mk/1.pdf",
+      expect.objectContaining({ redirect: "manual" }),
+    );
+  });
 });

@@ -8,6 +8,7 @@ const SHOP_LIST_PATH = "/ShopsWeb/LoadShopList";
 const PDF_BASE = "https://kam.com.mk/";
 const FETCH_TIMEOUT_MS = 60_000;
 const FETCH_RETRIES = 3;
+const MAX_REDIRECTS = 3;
 const MAX_PDF_BYTES = 25 * 1024 * 1024;
 // Wrapped title and description lines sit up to ~19 units below the priced
 // line; the next product starts ~37 units down.
@@ -73,17 +74,30 @@ export class KamScraper extends BaseScraper {
   }
 
   async #fetchPdf(url) {
-    const safeUrl = resolveAllowedScraperUrl(url, PDF_BASE);
+    const initialUrl = resolveAllowedScraperUrl(url, PDF_BASE);
 
     for (let attempt = 1; attempt <= FETCH_RETRIES; attempt++) {
       try {
-        const res = await fetch(safeUrl, {
-          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-        });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        if (res.url) {
-          resolveAllowedScraperUrl(res.url, PDF_BASE);
+        let currentUrl = initialUrl;
+        let res;
+        // Follow redirects manually so every Location header is validated
+        // against PDF_BASE before issuing a request to it.
+        for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+          res = await fetch(currentUrl, {
+            redirect: "manual",
+            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+          });
+          if (res.status >= 300 && res.status < 400) {
+            const location = res.headers?.get?.("location");
+            if (!location || hop === MAX_REDIRECTS) {
+              throw new Error(`HTTP ${res.status} redirect rejected`);
+            }
+            currentUrl = resolveAllowedScraperUrl(location, PDF_BASE);
+            continue;
+          }
+          break;
         }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const contentLength = Number(res.headers?.get?.("content-length"));
         if (Number.isFinite(contentLength) && contentLength > MAX_PDF_BYTES) {
           throw new Error(`PDF exceeds maximum size (${contentLength} bytes)`);
@@ -94,7 +108,11 @@ export class KamScraper extends BaseScraper {
         }
         return buf;
       } catch (err) {
-        if (attempt < FETCH_RETRIES) {
+        const nonRetryable =
+          err.message?.startsWith("Disallowed scraper URL") ||
+          err.message?.startsWith("Credentials in scraper URL") ||
+          err.message?.startsWith("PDF exceeds maximum size");
+        if (!nonRetryable && attempt < FETCH_RETRIES) {
           console.warn(
             `[KamScraper] PDF fetch attempt ${attempt}/${FETCH_RETRIES} failed: ${err.message}. Retrying...`,
           );

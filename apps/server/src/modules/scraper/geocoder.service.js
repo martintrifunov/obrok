@@ -260,6 +260,7 @@ export class GeocoderService {
       await this.#throttle();
       const response = await fetch(url.toString(), {
         headers: { "User-Agent": "StudentObrok/1.0" },
+        redirect: "error",
         signal: AbortSignal.timeout(NOMINATIM_TIMEOUT_MS),
       });
 
