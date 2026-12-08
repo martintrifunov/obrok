@@ -73,10 +73,10 @@ const RoutingEngine = ({ startLng, startLat, endLng, endLat, mode }) => {
 
   useEffect(() => {
     if (
-      startLng == null ||
-      startLat == null ||
-      endLng == null ||
-      endLat == null
+      !Number.isFinite(startLng) ||
+      !Number.isFinite(startLat) ||
+      !Number.isFinite(endLng) ||
+      !Number.isFinite(endLat)
     )
       return;
 

@@ -1,4 +1,4 @@
-const FORMULA_PREFIX = /^[=+\-@\t\r]/;
+const FORMULA_PREFIX = /^[ \t\r\n]*[=+\-@]|^[\t\r]/;
 
 /**
  * Neutralizes CSV formula injection (CWE-1236) by prefixing cells that

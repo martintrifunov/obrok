@@ -26,7 +26,7 @@ const ALLOWED_TAGS = new Set([
 const VOID_TAGS = new Set(["br", "hr"]);
 
 const STRIP_CONTENT_TAGS =
-  /<\s*(script|style|iframe|object|embed|svg|math|noscript|template)\b[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi;
+  /<\s*(script|style|iframe|object|embed|svg|math|noscript|template)\b[^>]*>[\s\S]*?<\s*\/\s*\1\b[^>]*>/gi;
 
 const HTML_COMMENTS = /<!--[\s\S]*?-->/g;
 

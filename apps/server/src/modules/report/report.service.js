@@ -213,6 +213,7 @@ export class ReportService {
     const rows = marketsData.map(({ name, location, chain, marketProducts }) => {
       const productsData = marketProducts?.length
         ? marketProducts
+            .filter((mp) => mp.product?.title)
             .map((mp) => `${mp.product.title}, ${mp.price} ден`)
             .join("\n")
         : "";

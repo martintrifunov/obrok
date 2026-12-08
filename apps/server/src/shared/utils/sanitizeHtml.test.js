@@ -51,9 +51,9 @@ describe("sanitizeRichTextHtml", () => {
     ).toBe('<a href="https://obrok.net/" rel="noopener noreferrer">x</a>');
   });
 
-  it("handles nested script tags and HTML comments", () => {
+  it("handles nested script tags, malformed closing tags and HTML comments", () => {
     const input =
-      "<scr<script></script>ipt>alert(1)</script><!-- secret --><p>ok</p>";
+      "<scr<script></script>ipt>alert(1)</script foo><!-- secret --><p>ok</p>";
     expect(sanitizeRichTextHtml(input)).toBe("<p>ok</p>");
   });
 

@@ -17,6 +17,7 @@ describe("sanitizeCsvCell", () => {
     ["@SUM(1+1)", "'@SUM(1+1)"],
     ["\t=1+1", "'\t=1+1"],
     ["\r=1+1", "'\r=1+1"],
+    ["  =1+1", "'  =1+1"],
   ])("prefixes dangerous formula cell %j", (input, expected) => {
     expect(sanitizeCsvCell(input)).toBe(expected);
   });

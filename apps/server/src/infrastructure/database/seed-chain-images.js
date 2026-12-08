@@ -17,7 +17,7 @@ const CHAIN_IMAGE_DEFS = [
   { key: "kam", title: "chain-kam" },
 ];
 
-const SUPPORTED_EXTS = [".png", ".jpg", ".jpeg", ".webp", ".svg"];
+const SUPPORTED_EXTS = [".png", ".jpg", ".jpeg", ".webp"];
 
 const findSourceFile = (key) => {
   for (const ext of SUPPORTED_EXTS) {
@@ -32,7 +32,6 @@ const MIME_TYPES = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
   ".webp": "image/webp",
-  ".svg": "image/svg+xml",
 };
 
 export const seedChainImages = async () => {
