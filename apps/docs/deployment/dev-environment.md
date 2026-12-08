@@ -18,8 +18,8 @@ Run from the repository root:
    - `CLIENT_ORIGIN=http://localhost:3500`. The API answers any other browser origin with `403 Origin not allowed.`
    - `DATABASE_URI` pointing at `obrok_db:27017` (the container network name), with the same credentials as `MONGO_INITDB_ROOT_USERNAME` and `MONGO_INITDB_ROOT_PASSWORD`.
    - `MONGO_URI_LOCAL` only if you run server scripts on the host. MongoDB is published on port `6969`, so use `mongodb://<user>:<password>@localhost:6969/obrok?authSource=admin`.
-   - In `apps/client/.env`: `VITE_API_URL=http://localhost:5000` and `VITE_OSRM_URL=http://localhost:5001/route/v1`. These are also the defaults in `apps/client/src/api/consts.js` when the variables are unset.
-2. Prepare routing data: `./init-route-data.sh`. It downloads `macedonia-latest.osm.pbf` from Geofabrik into `data/map` and runs `osrm-extract` (car profile), `osrm-partition` and `osrm-customize`. Needs `wget` and Docker.
+   - In `apps/client/.env`: `VITE_API_URL=http://localhost:5000`, `VITE_OSRM_URL=http://localhost:5001/route/v1` (car), and `VITE_OSRM_FOOT_URL=http://localhost:5002/route/v1` (walking). These are also the defaults in `apps/client/src/api/consts.js` when the variables are unset.
+2. Prepare routing data: `./init-route-data.sh`. It downloads `macedonia-latest.osm.pbf` from Geofabrik into `data/map` and runs `osrm-extract`, `osrm-partition`, and `osrm-customize` twice — once with `car.lua` (`data/map/car`) and once with `foot.lua` (`data/map/foot`). Needs `wget` and Docker.
 3. Start everything: `docker compose -f docker-compose.dev.yml up --build`.
 
 To run only the docs site: `docker compose -f docker-compose.dev.yml up --build docs`.
@@ -31,7 +31,8 @@ To run only the docs site: `docker compose -f docker-compose.dev.yml up --build 
 | Frontend (Vite) | `http://localhost:3500` |
 | Docs (VitePress) | `http://localhost:5173` |
 | API | `http://localhost:5000` |
-| OSRM | `http://localhost:5001` |
+| OSRM (car) | `http://localhost:5001` |
+| OSRM (foot) | `http://localhost:5002` |
 | MongoDB | `localhost:6969` |
 
 ### Container Behavior
@@ -48,8 +49,9 @@ Defined in `apps/server/package.json`:
 
 | Script | Purpose |
 | --- | --- |
-| `npm run scrape [key]` | Scrape all chains, or one (`vero`, `ramstore`, `stokomak`, `kam`), then sync product embeddings if the `ai-search` flag is on and `GEMINI_API_KEY` is set |
-| `npm run scrape:db:wipe [key]` | Delete chains, markets, market products, products and embeddings; with a key, only that chain's data and the products left orphaned |
+| `npm run start:scraper` | Start the standalone scraper worker (`src/scraper-worker.js`) |
+| `npm run scrape [key]` | Scrape all chains, or one (`vero`, `ramstore`, `stokomak`, `kam`), record price deltas, then sync product embeddings if the `ai-search` flag is on and `GEMINI_API_KEY` is set |
+| `npm run scrape:db:wipe [key]` | Delete chains, markets, market products, price history, products and embeddings; with a key, only that chain's data and the products left orphaned |
 | `npm run coords:populate [--force] [key]` | Geocode store addresses into `src/data/market-coordinates.json` (Google with `GOOGLE_MAPS_API_KEY`, otherwise Nominatim). Writes the file, not the database |
 | `npm run coords:seed` | Copy coordinates from `market-coordinates.json` onto matching markets in MongoDB |
 | `npm run embeddings:generate` | Embed new or changed products (needs `GEMINI_API_KEY`; ignores the `ai-search` flag). Exits non-zero on failure |

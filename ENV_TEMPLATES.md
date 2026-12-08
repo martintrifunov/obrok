@@ -29,6 +29,8 @@ PORT=5000
 OBROK_TAG="v2026.03.13.1"
 
 # --- Web Scraper (optional, all have defaults) ---
+# Set ENABLE_EMBEDDED_SCRAPER="true" only if running without the dedicated obrok_scraper worker
+# ENABLE_EMBEDDED_SCRAPER="false"
 SCRAPER_CONCURRENT_TABS=2
 SCRAPER_NAV_TIMEOUT_MS=90000
 SCRAPER_PROTOCOL_TIMEOUT_MS=180000
@@ -57,9 +59,11 @@ Create a `.env` file inside the `apps/client` folder. These must start with `VIT
 Only needed for development: production images are built in GitHub Actions with these production values (`docker-compose.prod.yml` build args).
 
 ```env
-# For local dev, use http://localhost:5000. For prod, use your domain.
+# For local dev, use http://localhost:5000, :5001, and :5002. For prod, Nginx routes both under /route/v1.
 VITE_API_URL="https://obrok.net"
 VITE_OSRM_URL="https://obrok.net/route/v1"
+# Optional override when car and foot OSRM run on different ports (dev default: http://localhost:5002/route/v1)
+# VITE_OSRM_FOOT_URL="http://localhost:5002/route/v1"
 VITE_DEFAULT_VISIBLE_CHAINS="Vero,Ramstore"
 
 # Set from the release tag when the production image is built

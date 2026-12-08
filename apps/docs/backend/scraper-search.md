@@ -22,12 +22,12 @@ flowchart LR
 
 | Stage | What happens | Details |
 |-------|--------------|---------|
-| Schedule | Monday and Thursday 03:00 Europe/Skopje, or `npm run scrape [key]` | [Scraper: Settings](./modules/scraper.md#settings) |
+| Schedule | Monday and Thursday 03:00 Europe/Skopje in `obrok_scraper`, or `npm run scrape [key]` | [Scraper: Settings](./modules/scraper.md#settings) |
 | Scrape | Registry creates one scraper per chain; each run fetches stores and pricelists | [Scraper: Registry and Contract](./modules/scraper.md#registry-and-contract) |
-| Save | Products upserted by title (last price wins within a store), prices stamped with `lastSeenAt` | [Scraper: Saving Prices](./modules/scraper.md#saving-prices) |
-| Clean up | Stale and unlisted-store prices removed behind half-size guards; unpriced scraper-made products and their embeddings deleted | [Scraper: Stale Price Cleanup](./modules/scraper.md#stale-price-cleanup) |
+| Save | Products upserted by title (last price wins within a store), prices stamped with `lastSeenAt`, and changed/new prices logged as deltas in `price_history` | [Scraper: Saving Prices](./modules/scraper.md#saving-prices) |
+| Clean up | Stale and unlisted-store prices removed behind half-size guards; unpriced scraper-made products, their embeddings, and their price history deleted | [Scraper: Stale Price Cleanup](./modules/scraper.md#stale-price-cleanup) |
 | Embed | After all chains, products whose title or category changed are embedded; skipped if the `ai-search` flag is off or no provider is configured | [Search](./modules/search.md) |
-| Search | Hybrid vector + keyword search; smart search adds recipes and the weekly budget | [Search](./modules/search.md), [Public Holiday](./modules/public-holiday.md) |
+| Search | Hybrid vector (`worker_threads` + `SharedArrayBuffer`) + keyword search; smart search adds recipes and the weekly budget | [Search](./modules/search.md), [Public Holiday](./modules/public-holiday.md) |
 
 Prices also change outside the pipeline: admins add hand-added prices ([Product: Price Ownership](./modules/product.md#price-ownership)), and chain or market deletes remove prices and orphaned products ([Chain](./modules/chain.md#cascade-delete)).
 

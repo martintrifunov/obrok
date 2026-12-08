@@ -6,7 +6,7 @@ title: Map Feature
 
 ## Public Summary
 
-The public home page is a MapLibre map of supermarket locations with clustered, chain-colored pins, a chain filter, geolocation, OSRM directions (walking, car, cycling) and an AI search dialog with product and meal tabs. This page is the reference for components and configuration; the user journeys are on [Map And UX Flows](../map-flows).
+The public home page is a MapLibre map of supermarket locations with clustered, chain-colored pins, a chain filter, geolocation, OSRM directions (walking and car, backed by separate `foot.lua` and `car.lua` profiles) and an AI search dialog with product and meal tabs. This page is the reference for components and configuration; the user journeys are on [Map And UX Flows](../map-flows).
 
 ## Internal Details
 
@@ -25,7 +25,7 @@ The public home page is a MapLibre map of supermarket locations with clustered, 
 | `components/ChainFilterPopover.jsx` | Chain visibility toggles |
 | `components/AISearchButton.jsx` | Opens the AI search dialog |
 | `components/GlobalAISearchDialog.jsx` | AI search dialog; owns tab, debounce and query state |
-| `components/ai-search/` | `ProductSearchTab`, `MealSearchTab`, result cards, input bar, status messages |
+| `components/ai-search/` | `ProductSearchTab`, `MealSearchTab`, `mealBudget.js`, result cards, input bar, status messages |
 | `components/MapProductInfoModal.jsx` | Popup "Products" button that opens `SharedMarketProductsModal` |
 | `hooks/useVisibleChains.js` | Chain filter state, persisted |
 | `hooks/useMapPitch.js` | Current pitch, used to offset pins in 3D |
@@ -68,13 +68,13 @@ The public home page is a MapLibre map of supermarket locations with clustered, 
 
 `RoutingEngine` calls OSRM directly from the browser, not through the API:
 
-`${VITE_OSRM_URL}/{profile}/{startLng},{startLat};{endLng},{endLat}?overview=full&geometries=geojson`
+- Walking: `${OSRM_FOOT_URL}/foot/{startLng},{startLat};{endLng},{endLat}?overview=full&geometries=geojson`
+- Car: `${OSRM_URL}/car/{startLng},{startLat};{endLng},{endLat}?overview=full&geometries=geojson`
 
-| Mode | OSRM profile | Line |
-|------|--------------|------|
-| `walking` (default) | `foot` | `#DC143C`, dashed |
-| `car` | `car` | `#FF073A`, solid |
-| `cycling` | `bicycle` | `#FF0080`, dotted |
+| Mode | OSRM profile & engine | Line |
+|------|-----------------------|------|
+| `walking` (default) | `foot` (`obrok_osrm_foot`) | `#DC143C`, dashed |
+| `car` | `car` (`obrok_osrm`) | `#FF073A`, solid |
 
 The map fits the route once per destination (max zoom 16). Changing mode refetches; the previous request is aborted.
 
@@ -84,21 +84,21 @@ The AI button appears only when the `ai-search` flag is on (and the map is not l
 
 | Tab | Debounce | Request | Results |
 |-----|----------|---------|---------|
-| Meal ("Оброк", first tab) | 700 ms | `POST /smart-search` with `{ q, lat, lon, budgetOnly }`; budget from `GET /smart-search/budget` | Shopping list (found / not found), then market cards with matched count, total price, over-budget surcharge and a distance chip |
+| Meal ("Оброк", first tab) | 700 ms | `POST /smart-search` with `{ q, lat, lon, budgetOnly }`; budget from `GET /smart-search/budget` | Interactive shopping list (click any ingredient chip to toggle "already at home" and recalculate totals, budget fit, overflow, and market sort client-side via `mealBudget.js`), then market cards with matched count, total price, over-budget surcharge and a distance chip |
 | Product ("Пребарување") | 500 ms | `GET /search?q&page&limit=10` | Products with per-market price chips, price-sort chip, pagination |
 
 - Meal search sends the user's location rounded to 4 decimals. If the query was sent before the first GPS fix, the fix is attached once when it arrives; later movement does not re-run the query.
 - Meal search is never retried on 429 and shows a "try again in a minute" message (the server allows 10 requests per minute per IP). A `redirect` result tells the user to try a more specific meal or the product tab.
-- Clicking a product's market chip (only if the market has coordinates) or a meal market's distance chip starts the confirm-and-route flow.
+- Clicking a product's market chip (only if the market has coordinates) or a meal market's distance chip starts the confirm-and-route flow (excluding ingredients marked "already at home").
 - Closing with the X button, backdrop or Escape clears both inputs and returns to the first tab.
 
-### Other Flag Uses
+### Market Products Modal & Price History
 
-`SharedMarketProductsModal` shows an AI-mode toggle (search via `GET /search` scoped to the market) only when `ai-search` is on. Without it, the modal searches by title and category through `GET /products`.
+`SharedMarketProductsModal` shows an AI-mode toggle (search via `GET /search` scoped to the market) only when `ai-search` is on. Without it, the modal searches by title and category through `GET /products`. Every product card also has a chart toggle button that lazily fetches `GET /api/products/:id/price-history?marketId=...` and expands `ProductPriceHistory` inline, displaying min/median/max price chips, real vs. suspicious discount badges, and a stepped Recharts trend graph.
 
 ### Tests
 
-Specs cover `useVisibleChains`, `markerUtils`, `formatDistance`, `MapSettingsMenu` (guest vs logged-in actions, chain filter), `MealSearchTab`, and `GlobalAISearchDialog` (tabs per flag, debounce, rounded and late-attached location, route requests, explicit close). Query hooks are mocked.
+Specs cover `useVisibleChains`, `markerUtils`, `formatDistance`, `MapSettingsMenu` (guest vs logged-in actions, chain filter), `MealSearchTab` (including "already at home" ingredient toggles and budget recomputation), `ProductPriceHistory`, and `GlobalAISearchDialog` (tabs per flag, debounce, rounded and late-attached location, route requests, explicit close). Query hooks are mocked.
 
 ## Source Anchors
 
@@ -111,7 +111,8 @@ Specs cover `useVisibleChains`, `markerUtils`, `formatDistance`, `MapSettingsMen
 | `apps/client/src/features/map/components/GlobalAISearchDialog.jsx` | AI search tabs and queries |
 | `apps/client/src/features/products/hooks/useProductQueries.js` | `useAISearch`, `useSmartSearch`, `useSmartSearchBudget` |
 | `apps/client/src/features/markets/hooks/useMarketQueries.js` | `useMarketsForMap` |
-| `apps/client/src/components/ui/SharedMarketProductsModal.jsx` | Per-market products modal |
+| `apps/client/src/components/ui/SharedMarketProductsModal.jsx` | Per-market products modal with inline price-history toggle |
+| `apps/client/src/components/ui/ProductPriceHistory.jsx` | Recharts stepped price trend graph and discount status badges |
 
 ## Risks and Trade-offs
 

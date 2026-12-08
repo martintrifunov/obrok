@@ -24,12 +24,12 @@ The major architectural decisions in Obrok, with the reason for each and what it
 - Decision: Organize `apps/client/src/features/` by feature, each with its own `hooks`, `pages` and `components` as needed.
 - Consequences: Clear ownership and navigation, with a risk of duplicated helpers across features.
 
-### ADR-003: Self-Hosted OSRM Routing
+### ADR-003: Self-Hosted Dual-Profile OSRM Routing
 
 - Status: Accepted
-- Context: Routing to markets is needed without paying a third-party service per request.
-- Decision: Run OSRM (`osrm/osrm-backend`, MLD algorithm) as its own container on preprocessed OpenStreetMap data for North Macedonia, built by `init-route-data.sh`.
-- Consequences: Full control and no per-request cost, but the map data must be refreshed and the service operated in-house.
+- Context: Routing to markets is needed without paying a third-party service per request, and pedestrians must not be routed along car-only roads.
+- Decision: Run two OSRM (`osrm/osrm-backend`, MLD algorithm) containers on preprocessed OpenStreetMap data for North Macedonia built by `init-route-data.sh` — `obrok_osrm` (`car.lua`, port 5001) and `obrok_osrm_foot` (`foot.lua`, port 5002). Nginx routes `/route/v1/foot/` to the foot engine and `/route/` to the car engine.
+- Consequences: Accurate walking and driving directions with no per-request cost, at the expense of building and hosting two small country graphs (~50 MB each) and dropping the unbacked cycling mode until a third profile is justified.
 
 ### ADR-004: Docker Compose For Dev And Prod
 
@@ -66,6 +66,20 @@ The major architectural decisions in Obrok, with the reason for each and what it
 - Decision: `apps/server/src/config/corsOptions.js` allows requests with no `Origin` header or with `Origin` equal to `CLIENT_ORIGIN`, and fails every other one with a `403` (`Origin not allowed.`) before any route runs.
 - Consequences: Cross-origin requests cannot cause side effects. `CLIENT_ORIGIN` must match the client's exact origin in every environment, or the app's own requests are refused.
 
+### ADR-009: In-Memory Vector Index On `worker_threads` + `SharedArrayBuffer`
+
+- Status: Accepted
+- Context: Brute-force scanning ~93,000 × 768 int8 vectors (~71 MB) delivers 100% exact recall without operating a standalone vector database, but running the scan synchronously on Express's main thread blocks the event loop under concurrent traffic.
+- Decision: Store the int8 vectors and per-row scales in `SharedArrayBuffer`s inside `VectorIndex` and execute scans inside a lazy `worker_threads` pool (`vector-search.worker.js`, sharing `vector-scan.js`). Small indexes (`<= 500` vectors) scan inline to avoid worker messaging overhead.
+- Consequences: Zero extra infrastructure, zero-copy memory sharing across worker threads, and a non-blocking Express event loop. If the catalog grows ~10× (e.g., multi-country expansion), an ANN index such as HNSW will be needed.
+
+### ADR-010: Separate Scraper Worker Container And Delta Price History
+
+- Status: Accepted
+- Context: Running headless Chromium inside `obrok_api` meant a Chromium memory spike could crash live API traffic, and storing full twice-weekly price snapshots for every SKU would bloat MongoDB storage.
+- Decision: Move the scheduled Puppeteer scraper into its own container (`obrok_scraper`, built from `apps/server/Dockerfile.scraper`, capped at `1536m` RAM) while removing Chromium from `Dockerfile.prod`. Record price history in `price_history` only when a price is new or changes (`PriceHistoryRepository.recordDeltas`), and classify recent drops into real vs. suspicious discounts (`summarizePriceHistory`).
+- Consequences: Production API availability is isolated from scraper failures and image size drops significantly; delta storage keeps `price_history` compact while supporting trend charts and discount validation.
+
 ## Source Anchors
 
 | Path | Relevance |
@@ -77,6 +91,8 @@ The major architectural decisions in Obrok, with the reason for each and what it
 | `apps/client/src/api/fetch.js` | ADR-006 |
 | `apps/server/src/server.js` | ADR-007 |
 | `apps/server/src/config/corsOptions.js` | ADR-008 |
+| `apps/server/src/modules/search/vector-index.js`, `vector-search.worker.js` | ADR-009 |
+| `apps/server/src/scraper-worker.js`, `apps/server/Dockerfile.scraper`, `apps/server/src/modules/product/price-history.repository.js` | ADR-010 |
 
 ## Risks and Trade-offs
 

@@ -29,7 +29,7 @@ In `apps/server/src/modules/search/`; `shared/...` paths are under `apps/server/
 | `product-embedding-sync.service.js` | Incremental embedding sync |
 | `product-embedding.model.js`, `product-embedding.repository.js` | Embedding storage (`product_embeddings`), packing migration, version check |
 | `embedding-codec.js` | Packs embeddings as float32 bytes and reads them back |
-| `vector-index.js` | In-memory int8 vector index |
+| `vector-index.js`, `vector-search.worker.js`, `vector-scan.js` | Shared-memory (`SharedArrayBuffer`) int8 vector index and `worker_threads` scan pool |
 | `shared/utils/packSize.js` | Reads pack sizes from titles |
 | `shared/utils/obrokBudget.js`, `shared/utils/haversine.js` | Weekly budget, straight-line distance |
 | `shared/ai/gemini-errors.js` | Transient-error detection and retry delays (shared by embeddings and intent parser) |
@@ -136,11 +136,11 @@ Embeddings are stored as packed little-endian float32 bytes (3 KB each) instead 
 
 ### Vector Index
 
-- **What**: every embedding held in memory as a normalized int8 vector with a per-row scale, scored by brute force. About 70 MB for 93k products at 768 dims; a full scan takes tens of milliseconds, so no vector database is needed. Search can be limited to a set of product ids (one market's catalogue).
-- **Why not query Mongo**: vector search used to regex-filter products by the query words and score only those, so it could never find a product that shares no word with the query ("паста" could not find ФУСИЛИ). The index scores everything.
-- **Startup** (`prepareVectorIndex` in `server.js`, after the server starts listening): auto-refresh starts first, so it runs even if the startup load fails; then the packing migration; then a load if `ai-search` is on. Until the index is ready, search is keyword-only.
+- **What**: every embedding held in memory as a normalized int8 vector with a per-row scale inside `SharedArrayBuffer`s (~71 MB for 93k products at 768 dims). Scans run asynchronously in a lazy `worker_threads` pool (`vector-search.worker.js` sharing `vector-scan.js`) so brute-force cosine similarity search never blocks the Express event loop while keeping zero-copy memory sharing across threads. Indexes with `<= 500` rows (or `workerCount === 0`) scan inline to avoid message overhead. Search can be limited to a set of product ids (one market's catalogue).
+- **Why not query Mongo**: vector search used to regex-filter products by the query words and score only those, so it could never find a product that shares no word with the query ("паста" could not find ФУСИЛИ). The index scores everything with 100% exact recall.
+- **Startup & Shutdown** (`prepareVectorIndex` in `server.js`, after the server starts listening): auto-refresh starts first, so it runs even if the startup load fails; then the packing migration; then a load if `ai-search` is on. Until the index is ready, search is keyword-only. On shutdown (`SIGTERM`/`SIGINT`), `vectorIndex.close()` terminates all worker threads cleanly.
 - **Lazy load**: if the index isn't ready when a search needs a query vector, that search starts a background load and runs keyword-only.
-- **Freshness**: `refreshIfStale` reloads when the version (embedding count plus newest `updatedAt`) changed. It runs after the scraper cron's embedding sync and every 10 minutes, which covers `npm run scrape` and `npm run embeddings:generate` running in their own process.
+- **Freshness**: `refreshIfStale` reloads when the version (embedding count plus newest `updatedAt`) changed and pushes the new `SharedArrayBuffer` references to every active worker thread. It runs every 10 minutes, picking up embeddings written by the standalone `obrok_scraper` worker, `npm run scrape`, or `npm run embeddings:generate`.
 - **Unpriced products**: catalogue-wide hits are filtered to products that still have a price, so delisted products in a not-yet-refreshed index never show up.
 
 ### Feature Flags
@@ -181,4 +181,4 @@ Embeddings are stored as packed little-endian float32 bytes (3 KB each) instead 
 
 - The fusion weights, vector window, strong-match share and ingredient bands are tuned against the small hand-written cases in `npm run eval:search`, not a labeled relevance dataset.
 - Variant rules are a hand-kept list (milk flavours only so far); other products' variants still compete on price.
-- The index lives in the API process: about 70 MB of memory, reloaded in full on every change.
+- The index lives in the API process's shared memory: about 71 MB, reloaded in full when embeddings change and shared zero-copy with the `worker_threads` pool.

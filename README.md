@@ -20,7 +20,7 @@ Users can search ingredients across chains, let AI turn a meal into an ingredien
 
 Requires Docker with Docker Compose, and `wget`.
 
-1. Create the root `.env` and `apps/client/.env` from [ENV_TEMPLATES.md](./ENV_TEMPLATES.md). For local use set `CLIENT_ORIGIN=http://localhost:3500`, `VITE_API_URL=http://localhost:5000` and `VITE_OSRM_URL=http://localhost:5001/route/v1`.
+1. Create the root `.env` and `apps/client/.env` from [ENV_TEMPLATES.md](./ENV_TEMPLATES.md). For local use set `CLIENT_ORIGIN=http://localhost:3500`, `VITE_API_URL=http://localhost:5000`, `VITE_OSRM_URL=http://localhost:5001/route/v1`, and `VITE_OSRM_FOOT_URL=http://localhost:5002/route/v1`.
 2. Build the routing data: `./init-route-data.sh`
 3. Start the stack:
 
@@ -32,7 +32,8 @@ Requires Docker with Docker Compose, and `wget`.
 | --- | --- |
 | Frontend | `http://localhost:3500` |
 | API | `http://localhost:5000` |
-| OSRM | `http://localhost:5001` |
+| OSRM (car) | `http://localhost:5001` |
+| OSRM (foot) | `http://localhost:5002` |
 | Docs | `http://localhost:5173` |
 | MongoDB | `localhost:6969` |
 
