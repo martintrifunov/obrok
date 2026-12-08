@@ -1,6 +1,11 @@
 import { AnalyticsEventType } from "./analytics.model.js";
 import { Parser } from "@json2csv/plainjs";
 
+const MAX_TRACKED_PATH_LENGTH = 512;
+
+const sanitizePath = (value) =>
+  typeof value === "string" ? value.slice(0, MAX_TRACKED_PATH_LENGTH) : null;
+
 export class AnalyticsService {
   constructor(analyticsRepository) {
     this.analyticsRepository = analyticsRepository;
@@ -13,22 +18,23 @@ export class AnalyticsService {
   async trackHeartbeat({ visitorId, userId, path, isPageView = false }) {
     const seenAt = new Date();
     const identityKey = this.#identityKey(visitorId, userId);
+    const safePath = sanitizePath(path);
 
     await this.analyticsRepository.upsertVisitorSession({
       visitorId,
       userId,
-      path,
+      path: safePath,
       seenAt,
     });
 
     // Count visits only on route/page transitions, not every keepalive ping.
-    if (isPageView && path) {
+    if (isPageView && safePath) {
       await this.analyticsRepository.createEvent({
         visitorId,
         userId: userId || null,
         identityKey,
         eventType: AnalyticsEventType.PAGE_VIEW,
-        path,
+        path: safePath,
         occurredAt: seenAt,
       });
     }
@@ -45,7 +51,7 @@ export class AnalyticsService {
       identityKey: this.#identityKey(visitorId, userId),
       eventType: AnalyticsEventType.FEATURE_USAGE,
       feature,
-      path: path || null,
+      path: sanitizePath(path),
       occurredAt: new Date(),
     });
   }

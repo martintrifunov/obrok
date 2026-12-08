@@ -1,11 +1,13 @@
 import { z } from "zod";
 
 export const MAX_PAGE_SIZE = 100;
+export const MAX_PAGE = 10_000;
 
 const page = z.coerce
   .number()
   .int()
   .min(1, "Page must be at least 1.")
+  .max(MAX_PAGE, `Page must be at most ${MAX_PAGE}.`)
   .default(1);
 
 export const paginationSchema = z.object({

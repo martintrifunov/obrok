@@ -1,6 +1,7 @@
 import { Parser } from "@json2csv/plainjs";
 import { NotFoundError } from "../../shared/errors/NotFoundError.js";
 import { buildPaginationMeta } from "../../shared/utils/buildPaginationMeta.js";
+import { sanitizeCsvCell } from "../../shared/utils/sanitizeCsvCell.js";
 
 export class ChainService {
   constructor(
@@ -82,16 +83,17 @@ export class ChainService {
     const rows = marketsData.map(
       ({ name, location, chain, marketProducts }) => {
         const productsData = (marketProducts ?? [])
+          .filter((mp) => mp.product?.title)
           .map((mp) => `${mp.product.title}, ${mp.price} ден`)
           .join("\n");
         return {
-          market: name,
-          chain: chain?.name || "",
+          market: sanitizeCsvCell(name),
+          chain: sanitizeCsvCell(chain?.name || ""),
           location: location.join(", "),
           image: chain?.image
-            ? `${process.env.SERVER_ORIGIN}/uploads/${chain.image.filename}`
+            ? sanitizeCsvCell(`${process.env.SERVER_ORIGIN}/uploads/${chain.image.filename}`)
             : "",
-          products: productsData,
+          products: sanitizeCsvCell(productsData),
         };
       },
     );

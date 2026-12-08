@@ -46,6 +46,7 @@ router.get(
 router.get(
   "/export",
   verifyJWT,
+  verifyAdmin,
   verifyAdminUser,
   validateRequest(analyticsDaysQuerySchema, "query"),
   analyticsController.exportCsv,

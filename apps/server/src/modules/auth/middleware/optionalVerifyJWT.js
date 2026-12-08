@@ -9,13 +9,18 @@ const optionalVerifyJWT = (req, res, next) => {
 
   const token = authHeader.split(" ")[1];
 
-  jwt.verify(token, process.env.ACCESS_TOKEN_SECRET, (err, decoded) => {
-    if (!err && decoded?.UserInfo) {
-      req.user = decoded.UserInfo.username;
-      req.role = decoded.UserInfo.role;
-    }
-    next();
-  });
+  jwt.verify(
+    token,
+    process.env.ACCESS_TOKEN_SECRET,
+    { algorithms: ["HS256"] },
+    (err, decoded) => {
+      if (!err && decoded?.UserInfo) {
+        req.user = decoded.UserInfo.username;
+        req.role = decoded.UserInfo.role;
+      }
+      next();
+    },
+  );
 };
 
 export default optionalVerifyJWT;

@@ -15,6 +15,7 @@ const mockImageRepository = {
 const mockFileService = {
   buildUrl: vi.fn((filename) => `http://localhost/uploads/${filename}`),
   delete: vi.fn(),
+  detectMimeType: vi.fn().mockResolvedValue("image/jpeg"),
 };
 
 const makeSut = () => new ImageService(mockImageRepository, mockFileService);
@@ -83,6 +84,40 @@ describe("ImageService", () => {
         mimeType: "image/jpeg",
         size: 1024,
       });
+    });
+
+    it("deletes file and throws 400 if magic bytes do not match declared MIME type", async () => {
+      const file = {
+        originalname: "evil.svg",
+        filename: "photo-123.png",
+        mimetype: "image/png",
+        size: 128,
+      };
+      mockFileService.detectMimeType.mockResolvedValueOnce(null);
+      const sut = makeSut();
+
+      const err = await sut.uploadImage(file).catch((e) => e);
+      expect(err).toBeInstanceOf(AppError);
+      expect(err.statusCode).toBe(400);
+      expect(mockFileService.delete).toHaveBeenCalledWith("photo-123.png");
+      expect(mockImageRepository.create).not.toHaveBeenCalled();
+    });
+
+    it("deletes file and throws 400 if magic bytes belong to a different image type", async () => {
+      const file = {
+        originalname: "actually-jpeg.png",
+        filename: "photo-123.png",
+        mimetype: "image/png",
+        size: 128,
+      };
+      mockFileService.detectMimeType.mockResolvedValueOnce("image/jpeg");
+      const sut = makeSut();
+
+      const err = await sut.uploadImage(file).catch((e) => e);
+      expect(err).toBeInstanceOf(AppError);
+      expect(err.statusCode).toBe(400);
+      expect(mockFileService.delete).toHaveBeenCalledWith("photo-123.png");
+      expect(mockImageRepository.create).not.toHaveBeenCalled();
     });
 
     it("deletes file and rethrows if repository create fails", async () => {

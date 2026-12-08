@@ -31,8 +31,9 @@ export class ReportController {
     const userId = req.user;
     const { jobId } = req.params;
     const { filePath, fileName } = await this.reportService.downloadReport(jobId, userId);
-    res.setHeader("Content-Type", "text/csv");
-    res.setHeader("Content-Disposition", `attachment; filename=${fileName}`);
+    const safeFileName = fileName.replace(/[\r\n"]/g, "");
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${safeFileName}"`);
     const stream = createReadStream(filePath);
     stream.on("error", (err) => {
       console.error("Report stream error:", err);

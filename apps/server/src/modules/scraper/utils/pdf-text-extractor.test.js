@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { deflateSync } from "zlib";
 import { extractPdfTextItems, parseToUnicodeCMap } from "./pdf-text-extractor.js";
 
 describe("extractPdfTextItems", () => {
@@ -10,6 +11,16 @@ describe("extractPdfTextItems", () => {
   it("returns empty array for non-PDF buffer", () => {
     const result = extractPdfTextItems(Buffer.from("not a pdf file"));
     expect(result).toEqual([]);
+  });
+
+  it("ignores oversized FlateDecode streams (decompression bomb)", () => {
+    const huge = deflateSync(Buffer.alloc(11 * 1024 * 1024, 0x41));
+    const fakePdf = Buffer.concat([
+      Buffer.from("1 0 obj << /Filter /FlateDecode >>\nstream\n"),
+      huge,
+      Buffer.from("\nendstream\nendobj"),
+    ]);
+    expect(extractPdfTextItems(fakePdf)).toEqual([]);
   });
 
   it("returns empty array for buffer with no FlateDecode streams", () => {
@@ -104,5 +115,15 @@ describe("parseToUnicodeCMap", () => {
 
   it("returns an empty map when there are no mappings", () => {
     expect(parseToUnicodeCMap(cmap(""), 1).size).toBe(0);
+  });
+
+  it("skips excessively long CMap destinations without overflowing the stack", () => {
+    const hugeDest = "0041".repeat(50_000);
+    const map = parseToUnicodeCMap(
+      cmap(`2 beginbfchar\n<01> <${hugeDest}>\n<02> <0042>\nendbfchar`),
+      1,
+    );
+    expect(map.has("01")).toBe(false);
+    expect(map.get("02")).toBe("B");
   });
 });

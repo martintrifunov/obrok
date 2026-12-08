@@ -10,7 +10,7 @@ const useLogout = () => {
     // Drop cached admin data so the next account on this tab can't see it.
     queryClient.clear();
     try {
-      await fetchPublic("/logout");
+      await fetchPublic("/logout", { method: "POST" });
     } catch (err) {
       console.error(err);
     }

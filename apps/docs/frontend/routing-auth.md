@@ -37,7 +37,7 @@ Section pages and forms are listed on the [Dashboard Feature](./features/dashboa
 
 ### Guard Order
 
-1. `PersistLogin` wraps the map, login and dashboard. If "Trust this device" is on and there is no access token, it calls `GET /refresh` once on mount and shows `GlobalLoadingProgress` until that settles. A failed refresh is swallowed.
+1. `PersistLogin` wraps the map, login and dashboard. If "Trust this device" is on and there is no access token, it calls `POST /refresh` once on mount and shows `GlobalLoadingProgress` until that settles. A failed refresh is swallowed.
 2. `RequireAuth` redirects guests to `/login` with `state.from`, so the login page can send them back, and sends logged-in users who aren't admins to the map. The role is read from the access token (`roleFromToken`, exposed as `useAuth().isAdmin`); the server still checks it on every admin request.
 
 ### Mid-Session Expiry

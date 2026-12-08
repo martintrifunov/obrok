@@ -1,3 +1,4 @@
+import path from "path";
 import { NotFoundError } from "../../shared/errors/NotFoundError.js";
 import { AppError } from "../../shared/errors/AppError.js";
 import { ValidationError } from "../../shared/errors/ValidationError.js";
@@ -32,12 +33,21 @@ export class ImageService {
   async uploadImage(file) {
     if (!file) throw new ValidationError({ message: "Image file is required." });
 
+    const detectedMime = await this.fileService.detectMimeType(file.filename);
+    const normalizedDeclared = file.mimetype === "image/jpg" ? "image/jpeg" : file.mimetype;
+    if (!detectedMime || detectedMime !== normalizedDeclared) {
+      this.fileService.delete(file.filename);
+      throw new AppError("Uploaded file is not a valid JPEG, PNG, or WebP image.", 400);
+    }
+
+    const safeTitle = path.basename(String(file.originalname || file.filename)).slice(0, 200);
+
     try {
       return await this.imageRepository.create({
-        title: file.originalname,
+        title: safeTitle,
         filename: file.filename,
         url: this.fileService.buildUrl(file.filename),
-        mimeType: file.mimetype,
+        mimeType: detectedMime,
         size: file.size,
       });
     } catch (err) {

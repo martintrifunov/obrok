@@ -4,6 +4,7 @@ import path from "path";
 import { ReportJobStatus } from "./report-job.model.js";
 import { NotFoundError } from "../../shared/errors/NotFoundError.js";
 import { AppError } from "../../shared/errors/AppError.js";
+import { sanitizeCsvCell } from "../../shared/utils/sanitizeCsvCell.js";
 
 const TIMEOUT_MS = 5 * 60 * 1000;
 const REPORTS_DIR = path.resolve("src/data/reports");
@@ -119,7 +120,18 @@ export class ReportService {
       throw new AppError(`Report is not ready. Current status: ${job.status}.`, 409);
     }
 
-    const filePath = path.join(this.reportsDir, job.artifact);
+    if (
+      typeof job.artifact !== "string" ||
+      !job.artifact ||
+      path.basename(job.artifact) !== job.artifact
+    ) {
+      throw new NotFoundError("Report file no longer exists.");
+    }
+    const baseDir = path.resolve(this.reportsDir);
+    const filePath = path.resolve(baseDir, job.artifact);
+    if (!filePath.startsWith(baseDir + path.sep)) {
+      throw new NotFoundError("Report file no longer exists.");
+    }
     try {
       await fs.access(filePath);
     } catch {
@@ -174,11 +186,15 @@ export class ReportService {
         await fs.unlink(filePath).catch(() => {});
       }
     } catch (err) {
+      console.error(`[ReportService] Job ${jobIdStr} failed:`, err);
       await fs.unlink(filePath).catch(() => {});
       await this.reportJobRepository
         .transition(jobId, ACTIVE_STATUSES, {
           status: FAILED,
-          error: err.message || "Unknown error during report generation.",
+          error:
+            err instanceof AppError
+              ? err.message
+              : "Report generation failed.",
           finishedAt: new Date(),
         })
         .catch(() => {});
@@ -197,14 +213,15 @@ export class ReportService {
     const rows = marketsData.map(({ name, location, chain, marketProducts }) => {
       const productsData = marketProducts?.length
         ? marketProducts
+            .filter((mp) => mp.product?.title)
             .map((mp) => `${mp.product.title}, ${mp.price} ден`)
             .join("\n")
         : "";
       return {
-        market: name,
-        chain: chain?.name || "",
+        market: sanitizeCsvCell(name),
+        chain: sanitizeCsvCell(chain?.name || ""),
         location: location.join(", "),
-        products: productsData,
+        products: sanitizeCsvCell(productsData),
       };
     });
 

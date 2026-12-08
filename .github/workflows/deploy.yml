@@ -84,6 +84,13 @@ jobs:
           script: |
             set -e
 
+            case "$RELEASE_TAG" in
+              *[!A-Za-z0-9._-]*|"")
+                echo "Invalid RELEASE_TAG: $RELEASE_TAG" >&2
+                exit 1
+                ;;
+            esac
+
             cd "$APP_DIR"
 
             echo "--- Checking out $RELEASE_TAG (compose file and nginx config) ---"
@@ -97,6 +104,7 @@ jobs:
             echo "OBROK_TAG=$RELEASE_TAG" >> .env
 
             echo "--- Pulling images ---"
+            trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
             echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
             docker compose -f docker-compose.prod.yml pull nginx api
             docker logout ghcr.io

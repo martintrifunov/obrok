@@ -1,5 +1,5 @@
 #!/bin/bash
-set -e # Stops the script immediately if Docker fails to build
+set -euo pipefail # Stops the script immediately if any step or pipe fails
 
 domains=(obrok.net docs.obrok.net)
 cert_name="obrok.net"
@@ -9,6 +9,11 @@ email="${CERTBOT_EMAIL:-your-email@example.com}" # or: CERTBOT_EMAIL=you@example
 
 if [ "$email" = "your-email@example.com" ]; then
   echo "Set a real email (CERTBOT_EMAIL=you@example.com ./init-ssl.sh); Let's Encrypt rejects the placeholder." >&2
+  exit 1
+fi
+
+if [[ ! "$email" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]]; then
+  echo "Invalid CERTBOT_EMAIL format." >&2
   exit 1
 fi
 
@@ -65,22 +70,22 @@ docker compose -f docker-compose.prod.yml run --rm --entrypoint "\
   rm -Rf /etc/letsencrypt/renewal/$cert_name.conf" certbot
 
 echo "### Requesting Let's Encrypt certificate for ${domains[*]} ..."
-domain_args=""
+domain_args=()
 for domain in "${domains[@]}"; do
-  domain_args="$domain_args -d $domain"
+  domain_args+=(-d "$domain")
 done
 
-# Request real certs
-docker compose -f docker-compose.prod.yml run --rm --entrypoint "\
-  certbot certonly --webroot -w /var/www/certbot \
-    --email $email \
-    --cert-name $cert_name \
-    $domain_args \
-    --rsa-key-size $rsa_key_size \
-    --agree-tos \
-    --no-eff-email \
-    --non-interactive \
-    --force-renewal" certbot
+# Request real certs (pass arguments directly to certbot rather than a shell string)
+docker compose -f docker-compose.prod.yml run --rm --entrypoint certbot certbot \
+  certonly --webroot -w /var/www/certbot \
+  --email "$email" \
+  --cert-name "$cert_name" \
+  "${domain_args[@]}" \
+  --rsa-key-size "$rsa_key_size" \
+  --agree-tos \
+  --no-eff-email \
+  --non-interactive \
+  --force-renewal
 
 trap - ERR
 

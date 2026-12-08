@@ -30,8 +30,9 @@ export class AnalyticsController {
   exportCsv = async (req, res) => {
     const { csv, fileName } = await this.analyticsService.exportSummaryCsv({ days: req.query.days });
 
-    res.setHeader("Content-Type", "text/csv");
-    res.setHeader("Content-Disposition", `attachment; filename=${fileName}`);
+    const safeFileName = fileName.replace(/[\r\n"]/g, "");
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${safeFileName}"`);
     res.status(200).send(csv);
   };
 }

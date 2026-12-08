@@ -18,10 +18,28 @@ export const createRateLimiter = ({ windowMs, max, message }) => {
   });
 };
 
+export const apiLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 300,
+  message: "Too many requests. Please slow down and try again shortly.",
+});
+
 export const loginLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 10,
   message: "Too many login attempts. Please try again after 15 minutes.",
+});
+
+export const refreshLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 30,
+  message: "Too many refresh requests. Please try again in a minute.",
+});
+
+export const searchLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 60,
+  message: "Too many search requests. Please try again in a minute.",
 });
 
 // Smart search calls a paid AI model per request, so keep it tight per IP.

@@ -19,7 +19,10 @@ describe("analytics routes", () => {
   });
 
   it("export stays restricted to the configured admin user", () => {
-    expect(middlewareFor("get", "/export")).toContain(verifyAdminUser);
+    const chain = middlewareFor("get", "/export");
+    expect(chain).toContain(verifyJWT);
+    expect(chain).toContain(verifyAdmin);
+    expect(chain).toContain(verifyAdminUser);
   });
 
   it("every read endpoint except the public heartbeat is admin-only", () => {

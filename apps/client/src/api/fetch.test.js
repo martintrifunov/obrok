@@ -33,6 +33,7 @@ describe("fetchPrivate token refresh", () => {
 
     await expect(fetchPrivate("/chains")).resolves.toEqual({ ok: true });
 
+    expect(fetchMock.mock.calls[1][1].method).toBe("POST");
     expect(fetchMock.mock.calls[2][1].headers.get("Authorization")).toBe("Bearer new");
     expect(useAuthStore.getState().auth.accessToken).toBe("new");
   });

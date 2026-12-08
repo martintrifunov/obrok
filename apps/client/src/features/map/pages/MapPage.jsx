@@ -16,6 +16,7 @@ import RouteConfirmDialog from "@/features/map/components/RouteConfirmDialog";
 import SharedMarketProductsModal from "@/components/ui/SharedMarketProductsModal";
 import useVisibleChains from "@/features/map/hooks/useVisibleChains";
 import { add3dBuildingsLayer } from "@/features/map/utils/add3dBuildingsLayer";
+import { loadMapLib } from "@/features/map/utils/loadMapLib";
 import { getMapPopupStyles } from "@/features/map/config/mapPopupStyles";
 import "@/assets/map.css";
 
@@ -145,6 +146,7 @@ const MapPage = () => {
       {isLoading && <GlobalLoadingProgress />}
       <Map
         ref={mapRef}
+        mapLib={loadMapLib()}
         initialViewState={INITIAL_VIEW_STATE}
         style={{ width: "100%", height: "100%" }}
         mapStyle="https://tiles.openfreemap.org/styles/liberty"

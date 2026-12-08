@@ -50,7 +50,7 @@ Both wrappers prefix `${VITE_API_URL}/api`, send cookies (`credentials: "include
 | Wrapper | Adds | On 401 |
 |---------|------|--------|
 | `fetchPublic` | Nothing else | Throws |
-| `fetchPrivate` | `Authorization: Bearer <token>` when a token exists | Calls `GET /refresh`, stores the new token, retries once |
+| `fetchPrivate` | `Authorization: Bearer <token>` when a token exists | Calls `POST /refresh`, stores the new token, retries once |
 
 Concurrent 401s share a single refresh promise. If the refresh fails with 401 or 403, auth is cleared; a network error keeps the session. Most query hooks use `fetchPrivate` even for endpoints the server serves publicly (markets, products, search), so a logged-in admin's token rides along.
 

@@ -6,6 +6,9 @@ on:
       - "apps/docs/**"
       - ".github/workflows/docs-ci.yml"
 
+permissions:
+  contents: read
+
 jobs:
   docs-build:
     name: Build Documentation

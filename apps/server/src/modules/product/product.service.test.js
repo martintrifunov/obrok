@@ -335,6 +335,18 @@ describe("ProductService", () => {
         sut.updateProduct("p1", { image: "badImg" }),
       ).rejects.toThrow(NotFoundError);
     });
+    it("sanitizes unsafe HTML in description on update", async () => {
+      const product = { _id: "p1", title: "Pizza", description: "" };
+      mockProductRepository.findById.mockResolvedValue(product);
+      mockProductRepository.save.mockResolvedValue(product);
+      const sut = makeSut();
+
+      await sut.updateProduct("p1", {
+        description: '<p onclick="evil()">Tasty</p><script>alert(1)</script>',
+      });
+
+      expect(product.description).toBe("<p>Tasty</p>");
+    });
   });
 
   describe("deleteProduct", () => {

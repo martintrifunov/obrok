@@ -1,8 +1,6 @@
 import { useEffect } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import Underline from "@tiptap/extension-underline";
-import Link from "@tiptap/extension-link";
 import {
   Box,
   styled,
@@ -21,8 +19,20 @@ import FormatClearIcon from "@mui/icons-material/FormatClear";
 
 const RichTextEditor = ({ value, onChange, error }) => {
   const editor = useEditor({
-    extensions: [StarterKit, Underline, Link.configure({ openOnClick: false })],
+    extensions: [
+      StarterKit.configure({
+        link: {
+          openOnClick: false,
+          protocols: ["http", "https"],
+          HTMLAttributes: { rel: "noopener noreferrer" },
+          isAllowedUri: (url, ctx) =>
+            /^https?:\/\//i.test(url) && ctx.defaultValidate(url),
+        },
+      }),
+    ],
     content: value,
+    // The toolbar reads editor.isActive() while rendering; Tiptap 3 no longer re-renders on every transaction by default.
+    shouldRerenderOnTransaction: true,
     onUpdate: ({ editor }) => {
       onChange(editor.getHTML() === "<p></p>" ? "" : editor.getHTML());
     },
@@ -30,7 +40,7 @@ const RichTextEditor = ({ value, onChange, error }) => {
 
   useEffect(() => {
     if (editor && value && value !== editor.getHTML()) {
-      editor.commands.setContent(value);
+      editor.commands.setContent(value, { emitUpdate: false });
     }
   }, [value, editor]);
 

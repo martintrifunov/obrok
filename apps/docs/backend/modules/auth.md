@@ -30,15 +30,15 @@ The admin user is created at startup by `seedAdminUser` in `infrastructure/datab
 | Method | Path | Auth | Response |
 |--------|------|------|----------|
 | `POST` | `/api/login` | Public, 10 attempts per 15 min per IP | 200 `{ accessToken }` and sets the `jwt` cookie |
-| `GET` | `/api/logout` | `jwt` cookie (optional) | 204; clears the cookie and removes the token from the DB |
-| `GET` | `/api/refresh` | `jwt` cookie | 200 `{ accessToken }` and a rotated `jwt` cookie |
+| `POST` | `/api/logout` | `jwt` cookie (optional) | 204; clears the cookie and removes the token from the DB |
+| `POST` | `/api/refresh` | `jwt` cookie, 30 attempts per min per IP | 200 `{ accessToken }` and a rotated `jwt` cookie |
 
 ### Tokens
 
 | Token | Lifetime | Secret | Payload | Transport |
 |-------|----------|--------|---------|-----------|
 | Access | 15 min | `ACCESS_TOKEN_SECRET` | `{ UserInfo: { username, role } }` | JSON body, then `Authorization: Bearer` |
-| Refresh | 1 day | `REFRESH_TOKEN_SECRET` | `{ username }` | Cookie `jwt`: httpOnly, secure, `sameSite=Lax`, maxAge 1 day |
+| Refresh | 1 day | `REFRESH_TOKEN_SECRET` | `{ username, jti }` | Cookie `jwt`: httpOnly, secure, `sameSite=Lax`, maxAge 1 day |
 
 ### Data Model: User
 
@@ -56,7 +56,7 @@ sequenceDiagram
     participant C as Client
     participant S as AuthService
     participant DB as MongoDB
-    C->>S: GET /api/refresh (jwt cookie)
+    C->>S: POST /api/refresh (jwt cookie)
     S->>DB: Find user holding this token
     alt token found and valid
         S->>DB: Atomically replace old token with new one
@@ -103,5 +103,5 @@ sequenceDiagram
 ## Risks and Trade-offs
 
 - The grace-window map is in memory. It is lost on restart and assumes a single API process.
-- Refresh tokens are stored in plain text in `User.refreshToken` and the array is never pruned of expired entries except on use, logout or reuse.
+- Refresh tokens are stored as SHA-256 hashes in `User.refreshToken` (capped at 20 active sessions per user), so a database dump cannot be used to mint new access tokens.
 - There is no user registration or password change endpoint. The admin password changes only through the database; changing `ADMIN_PASSWORD` does not update an existing user.

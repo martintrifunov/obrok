@@ -21,7 +21,11 @@ const Login = () => {
   const { setAuth, persist, setPersist } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = location.state?.from?.pathname || "/dashboard";
+  const rawFrom = location.state?.from?.pathname;
+  const from =
+    typeof rawFrom === "string" && rawFrom.startsWith("/") && !rawFrom.startsWith("//")
+      ? rawFrom
+      : "/dashboard";
   const theme = useTheme();
 
   const [username, setUsername] = useState("");

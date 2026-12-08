@@ -1,4 +1,5 @@
 import puppeteer from "puppeteer";
+import { isSafeExternalUrl } from "./utils/validateScraperUrl.js";
 
 const DEFAULT_CONCURRENT_TABS = process.env.NODE_ENV === "production" ? "2" : "4";
 const CONCURRENT_TABS = Number.parseInt(
@@ -242,7 +243,10 @@ export class ScraperService {
     await page.setRequestInterception(true);
     page.on("request", (req) => {
       const type = req.resourceType();
-      if (["image", "stylesheet", "font", "media"].includes(type)) {
+      if (
+        ["image", "stylesheet", "font", "media"].includes(type) ||
+        !isSafeExternalUrl(req.url())
+      ) {
         req.abort();
       } else {
         req.continue();
