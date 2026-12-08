@@ -18,6 +18,12 @@ export const createRateLimiter = ({ windowMs, max, message }) => {
   });
 };
 
+export const apiLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 300,
+  message: "Too many requests. Please slow down and try again shortly.",
+});
+
 export const loginLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 10,

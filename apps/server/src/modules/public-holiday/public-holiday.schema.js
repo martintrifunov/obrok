@@ -12,12 +12,13 @@ export const publicHolidayQuerySchema = paginationSchema.extend({
 export const createPublicHolidaySchema = z.object({
   name: z
     .string(messages("Holiday name is required."))
-    .min(1, "Holiday name cannot be empty."),
+    .min(1, "Holiday name cannot be empty.")
+    .max(200, "Holiday name is too long."),
   date: dateField("Holiday date is required.", "Holiday date is invalid."),
 });
 
 export const updatePublicHolidaySchema = z.object({
   id: zodObjectId,
-  name: z.string().min(1).optional(),
+  name: z.string().min(1).max(200).optional(),
   date: z.coerce.date().optional(),
 });

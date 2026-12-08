@@ -46,6 +46,7 @@ sequenceDiagram
 
 | Limiter | Limit | Route |
 |---------|-------|-------|
+| `apiLimiter` | 300 per min | `/api/*` |
 | `loginLimiter` | 10 per 15 min | `POST /api/login` |
 | `refreshLimiter` | 30 per min | `POST /api/refresh` |
 | `searchLimiter` | 60 per min | `GET /api/search` |

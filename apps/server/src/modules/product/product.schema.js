@@ -15,9 +15,18 @@ export const createProductSchema = z
   .object({
     title: z
       .string(messages("Product title is required."))
-      .min(1, "Product title cannot be empty."),
-    description: z.string().min(1, "Description cannot be empty.").optional(),
-    category: z.string().min(1, "Category cannot be empty.").optional(),
+      .min(1, "Product title cannot be empty.")
+      .max(500, "Product title is too long."),
+    description: z
+      .string()
+      .min(1, "Description cannot be empty.")
+      .max(20000, "Description is too long.")
+      .optional(),
+    category: z
+      .string()
+      .min(1, "Category cannot be empty.")
+      .max(200, "Category is too long.")
+      .optional(),
     image: zodObjectId.optional(),
     market: zodObjectId.optional(),
     price: z.number().positive("Price must be greater than 0.").optional(),
@@ -32,9 +41,9 @@ export const createProductSchema = z
 
 export const updateProductSchema = z.object({
   id: zodObjectId,
-  title: z.string().min(1).optional(),
-  description: z.string().min(1).optional(),
-  category: z.string().min(1).optional(),
+  title: z.string().min(1).max(500).optional(),
+  description: z.string().min(1).max(20000).optional(),
+  category: z.string().min(1).max(200).optional(),
   // null clears the image; omitted leaves it unchanged.
   image: zodObjectId.nullable().optional(),
   // Only hand-added prices (not scraped ones) can be changed or removed.

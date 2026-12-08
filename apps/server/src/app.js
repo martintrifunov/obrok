@@ -6,6 +6,7 @@ import helmet from "helmet";
 
 import corsOptions from "./config/corsOptions.js";
 import { errorHandler } from "./shared/middleware/errorHandler.js";
+import { apiLimiter } from "./shared/middleware/rateLimiter.js";
 import visitorTracking from "./shared/middleware/visitorTracking.js";
 
 import { authRouter } from "./modules/auth/auth.routes.js";
@@ -47,6 +48,7 @@ app.use(
   }),
 );
 
+app.use("/api", apiLimiter);
 app.use("/api", authRouter);
 app.use("/api/chains", chainRouter);
 app.use("/api/products", productRouter);

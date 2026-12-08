@@ -1,6 +1,7 @@
 import { NotFoundError } from "../../shared/errors/NotFoundError.js";
 import { ValidationError } from "../../shared/errors/ValidationError.js";
 import { buildPaginationMeta } from "../../shared/utils/buildPaginationMeta.js";
+import { sanitizeRichTextHtml } from "../../shared/utils/sanitizeHtml.js";
 
 export class ProductService {
   constructor(
@@ -54,7 +55,7 @@ export class ProductService {
 
     const product = await this.productRepository.create({
       title,
-      description,
+      description: sanitizeRichTextHtml(description),
       category,
       image: image || null,
     });
@@ -104,7 +105,7 @@ export class ProductService {
     if (addedPrices.length) await this.#validateAddedPrices(id, addedPrices, changedMarkets);
 
     if (title) product.title = title;
-    if (description) product.description = description;
+    if (description) product.description = sanitizeRichTextHtml(description);
     if (category) product.category = category;
 
     if (image === null) {

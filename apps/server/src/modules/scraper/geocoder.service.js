@@ -10,6 +10,7 @@ const NOMINATIM_URL = "https://nominatim.openstreetmap.org/search";
 // Nominatim's usage policy allows at most 1 request per second.
 const NOMINATIM_MIN_INTERVAL_MS = 1100;
 const NOMINATIM_RATE_LIMIT_BACKOFF_MS = 5000;
+const NOMINATIM_TIMEOUT_MS = 15_000;
 
 const COORDS_PATH = resolve(__dirname, "../../data/market-coordinates.json");
 
@@ -146,7 +147,7 @@ export class GeocoderService {
   async geocode(storeName, suffix, address) {
     // --- Tier 1: Static JSON lookup ---
     const key = normalizeMarketName(storeName);
-    if (this.#staticCoords[key]) {
+    if (Object.hasOwn(this.#staticCoords, key)) {
       console.log(`[GeocoderService] ✅ Static lookup hit for "${key}".`);
       return this.#staticCoords[key];
     }
@@ -259,6 +260,7 @@ export class GeocoderService {
       await this.#throttle();
       const response = await fetch(url.toString(), {
         headers: { "User-Agent": "StudentObrok/1.0" },
+        signal: AbortSignal.timeout(NOMINATIM_TIMEOUT_MS),
       });
 
       if (!response.ok) {
