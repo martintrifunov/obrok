@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Box,
   Chip,
@@ -10,9 +11,11 @@ import {
 import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import CancelIcon from "@mui/icons-material/Cancel";
+import HomeIcon from "@mui/icons-material/Home";
 import SearchInputBar from "./SearchInputBar";
 import MealMarketCard from "./MealMarketCard";
 import { SearchMessage, SearchSpinner } from "./SearchStatus";
+import { applyOwnedIngredients } from "./mealBudget";
 
 const MealSearchTab = ({
   input,
@@ -27,6 +30,25 @@ const MealSearchTab = ({
   onDistanceClick,
 }) => {
   const theme = useTheme();
+  const [ownedIngredients, setOwnedIngredients] = useState(() => new Set());
+  const [trackedResult, setTrackedResult] = useState(result);
+
+  // Reset "already at home" selections whenever a new meal result arrives.
+  if (trackedResult !== result) {
+    setTrackedResult(result);
+    if (ownedIngredients.size > 0) {
+      setOwnedIngredients(new Set());
+    }
+  }
+
+  const toggleOwned = (name) => {
+    setOwnedIngredients((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
+  };
 
   let content;
   if (!query) {
@@ -56,25 +78,68 @@ const MealSearchTab = ({
   } else if (!result?.data) {
     content = <SearchMessage>Нема резултати за &quot;{query}&quot;.</SearchMessage>;
   } else {
-    const { shoppingList, markets } = result.data;
+    const { shoppingList, markets: rawMarkets } = result.data;
+    const effectiveBudget = result.data.weeklyBudget ?? weeklyBudget;
+    const { neededCount, markets } = applyOwnedIngredients({
+      shoppingList,
+      markets: rawMarkets,
+      ownedIngredients,
+      weeklyBudget: effectiveBudget,
+      budgetOnly,
+    });
+
     content = (
       <Box display="flex" flexDirection="column" gap={2}>
         <Box>
-          <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
-            Листа на производи
-          </Typography>
+          <Box
+            sx={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "baseline",
+              flexWrap: "wrap",
+              gap: 0.5,
+              mb: 0.5,
+            }}
+          >
+            <Typography variant="subtitle2" fontWeight="bold">
+              Листа на производи
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              Кликни на состојка што веќе ја имаш дома
+            </Typography>
+          </Box>
           <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-            {shoppingList.map((item) => (
-              <Chip
-                key={item.name}
-                icon={item.found ? <CheckCircleIcon /> : <CancelIcon />}
-                label={item.name}
-                size="small"
-                color={item.found ? "success" : "error"}
-                variant="outlined"
-                sx={{ borderRadius: 1 }}
-              />
-            ))}
+            {shoppingList.map((item) => {
+              const owned = ownedIngredients.has(item.name);
+              return (
+                <Chip
+                  key={item.name}
+                  clickable
+                  aria-pressed={owned}
+                  onClick={() => toggleOwned(item.name)}
+                  icon={
+                    owned ? (
+                      <HomeIcon />
+                    ) : item.found ? (
+                      <CheckCircleIcon />
+                    ) : (
+                      <CancelIcon />
+                    )
+                  }
+                  label={item.name}
+                  size="small"
+                  color={owned ? "default" : item.found ? "success" : "error"}
+                  variant={owned ? "filled" : "outlined"}
+                  sx={{
+                    borderRadius: 1,
+                    ...(owned && {
+                      opacity: 0.7,
+                      "& .MuiChip-label": { textDecoration: "line-through" },
+                    }),
+                  }}
+                />
+              );
+            })}
           </Box>
         </Box>
 
@@ -83,7 +148,11 @@ const MealSearchTab = ({
         <Typography variant="subtitle2" fontWeight="bold">
           Маркети
         </Typography>
-        {markets.length === 0 ? (
+        {neededCount === 0 ? (
+          <SearchMessage py={2}>
+            Ги имаш сите состојки дома!
+          </SearchMessage>
+        ) : markets.length === 0 ? (
           <SearchMessage py={2}>Нема маркети со овие производи.</SearchMessage>
         ) : (
           markets.map((entry) => (
