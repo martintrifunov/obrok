@@ -11,6 +11,9 @@ on:
   #   branches:
   #     - "main"
 
+permissions:
+  contents: read
+
 jobs:
   gitlab-sync:
     name: gitlab-sync
@@ -31,8 +34,10 @@ jobs:
         run: |
           git config --global user.email "${GITLAB_MAIL}"
           git config --global user.name "${GITLAB_USERNAME}"
-          
-          git remote add gitlab "https://oauth2:${GITLAB_TOKEN}@gitlab.finki.ukim.mk/193254/obrok.git"
+
+          AUTH_HEADER=$(printf 'oauth2:%s' "${GITLAB_TOKEN}" | base64 -w0)
 
           # origin/main, not the local main: a manual run from another branch has no local main.
-          git push gitlab origin/main:refs/heads/main --force
+          git -c "http.extraHeader=Authorization: Basic ${AUTH_HEADER}" \
+            push "https://gitlab.finki.ukim.mk/193254/obrok.git" \
+            origin/main:refs/heads/main --force

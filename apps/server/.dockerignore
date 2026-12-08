@@ -1,3 +1,7 @@
 node_modules
 npm-debug.log
 .env
+.env.*
+src/uploads/*
+!src/uploads/.gitkeep
+src/data/reports/*
