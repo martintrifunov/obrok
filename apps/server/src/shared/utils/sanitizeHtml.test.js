@@ -28,6 +28,29 @@ describe("sanitizeRichTextHtml", () => {
     ).toBe("<a>x</a>");
   });
 
+  it("does not allow href smuggling inside other attributes", () => {
+    expect(
+      sanitizeRichTextHtml(
+        '<a title="href=https://obrok.net" href="javascript:alert(1)">x</a>',
+      ),
+    ).toBe("<a>x</a>");
+  });
+
+  it("escapes unclosed/malformed tags so they cannot reassemble into HTML", () => {
+    expect(
+      sanitizeRichTextHtml("<img src=x onerror=alert(1) <p>hello</p>"),
+    ).toBe("&lt;img src=x onerror=alert(1) <p>hello</p>");
+  });
+
+  it("ignores out-of-range numeric HTML entities without throwing", () => {
+    expect(
+      sanitizeRichTextHtml('<a href="&#xFFFFFFFF;javascript:alert(1)">x</a>'),
+    ).toBe("<a>x</a>");
+    expect(
+      sanitizeRichTextHtml('<a href="&#999999999;https://obrok.net">x</a>'),
+    ).toBe('<a href="https://obrok.net/" rel="noopener noreferrer">x</a>');
+  });
+
   it("handles nested script tags and HTML comments", () => {
     const input =
       "<scr<script></script>ipt>alert(1)</script><!-- secret --><p>ok</p>";
