@@ -19,7 +19,17 @@ import FormatClearIcon from "@mui/icons-material/FormatClear";
 
 const RichTextEditor = ({ value, onChange, error }) => {
   const editor = useEditor({
-    extensions: [StarterKit.configure({ link: { openOnClick: false } })],
+    extensions: [
+      StarterKit.configure({
+        link: {
+          openOnClick: false,
+          protocols: ["http", "https"],
+          HTMLAttributes: { rel: "noopener noreferrer" },
+          isAllowedUri: (url, ctx) =>
+            /^https?:\/\//i.test(url) && ctx.defaultValidate(url),
+        },
+      }),
+    ],
     content: value,
     // The toolbar reads editor.isActive() while rendering; Tiptap 3 no longer re-renders on every transaction by default.
     shouldRerenderOnTransaction: true,
