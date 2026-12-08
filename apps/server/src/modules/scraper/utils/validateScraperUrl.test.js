@@ -1,5 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { resolveAllowedScraperUrl } from "./validateScraperUrl.js";
+import {
+  resolveAllowedScraperUrl,
+  isSafeExternalUrl,
+} from "./validateScraperUrl.js";
 
 describe("resolveAllowedScraperUrl", () => {
   it("resolves relative and same-origin HTTPS URLs", () => {
@@ -38,9 +41,36 @@ describe("resolveAllowedScraperUrl", () => {
     "https://evil.example/1.pdf",
     "//evil.example/1.pdf",
     "javascript:alert(1)",
+    "https://user:pass@kam.com.mk/1.pdf",
+    "https://kam.com.mk:8443/1.pdf",
   ])("rejects unsafe URL %s", (badUrl) => {
     expect(() =>
       resolveAllowedScraperUrl(badUrl, "https://kam.com.mk/"),
     ).toThrow();
+  });
+});
+
+describe("isSafeExternalUrl", () => {
+  it("allows public external HTTP(S) URLs", () => {
+    expect(isSafeExternalUrl("https://ramstore.com.mk/marketi/")).toBe(true);
+    expect(isSafeExternalUrl("https://cdn.jsdelivr.net/npm/jquery.js")).toBe(true);
+  });
+
+  it.each([
+    "file:///etc/passwd",
+    "http://localhost:5000/api/chains",
+    "http://127.0.0.1:27017/",
+    "http://[::1]:5000/",
+    "http://169.254.169.254/latest/meta-data/",
+    "http://10.0.0.1/",
+    "http://172.18.0.2:5000/",
+    "http://192.168.1.1/",
+    "http://obrok_db:27017/",
+    "http://obrok_api:5000/api/flags",
+    "http://obrok_osrm:5001/route/v1/foot/21,42;21,42",
+    "https://user:pass@example.com/",
+    "data:text/html,<script>alert(1)</script>",
+  ])("blocks internal or unsafe Puppeteer URL %s", (url) => {
+    expect(isSafeExternalUrl(url)).toBe(false);
   });
 });
