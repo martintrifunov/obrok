@@ -38,7 +38,6 @@ const start = async () => {
     throw new Error("DATABASE_URI must be set.");
   }
 
-  mongoose.set("sanitizeFilter", true);
   await mongoose.connect(process.env.DATABASE_URI);
   console.log("[ScraperWorker] Connected to MongoDB");
 
