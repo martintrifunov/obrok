@@ -6,7 +6,7 @@ title: Scraper Module
 
 ## Public Summary
 
-Collects store locations and prices from four chains (Vero, Ramstore, Stokomak, KAM) twice a week. It creates missing chains and markets, geocodes new stores, upserts products and prices, removes prices stores no longer list, and then refreshes product embeddings for search.
+Collects store locations and prices from four chains (Vero, Ramstore, Stokomak, KAM) twice a week from a dedicated worker container (`obrok_scraper`). It creates missing chains and markets, geocodes new stores, upserts products and prices, records price-change deltas in `price_history`, removes prices stores no longer list, and then refreshes product embeddings for search.
 
 ## Internal Details
 
@@ -89,7 +89,7 @@ flowchart TD
 
 1. Products are deduplicated by title within the store: a title listed twice (repeated pages, duplicate rows) is saved once with the **last** price.
 2. Products are upserted by exact `title`, setting `title` and `category` only. A duplicate-key race is retried up to 3 times.
-3. Price rows are upserted by `(market, product)` and stamped with this run's `lastSeenAt`.
+3. Existing prices for the market are read (`findPricesByMarket`), price rows are upserted by `(market, product)` and stamped with this run's `lastSeenAt`, and any new or changed prices are recorded as deltas in `price_history` (`PriceHistoryRepository.recordDeltas`; unchanged prices are never written).
 4. Stale price cleanup runs (below), then the market's `lastScrapedUpdate` is set to the pricelist date.
 
 A store that returns 0 products is logged and left untouched.
@@ -110,7 +110,7 @@ Guard: if the fetched list has fewer than half of the chain's known markets, not
 
 ### Orphaned Products
 
-A product whose last price row is gone is deleted with its embedding, but only if it is scraper-made (no `description`, no `image`). Admin-edited products are kept without prices. `OrphanProductService` re-checks every candidate for price rows right before deleting.
+A product whose last price row is gone is deleted with its embedding and its `price_history` rows, but only if it is scraper-made (no `description`, no `image`). Admin-edited products are kept without prices. `OrphanProductService` re-checks every candidate for price rows right before deleting.
 
 | Trigger | When |
 |---------|------|
@@ -155,7 +155,7 @@ Code inside `page.evaluate` (the table reader and Ramstore's DataTables path) ca
 
 ### Embeddings
 
-After all chains, `syncProductEmbeddings` embeds products whose `title + category` hash changed. It is skipped when the embedding service is unavailable or the `ai-search` flag is off. The cron then calls `vectorIndex.refreshIfStale()`; the standalone script does not. Details: [Search](./search.md).
+After all chains, `syncProductEmbeddings` embeds products whose `title + category` hash changed. It is skipped when the embedding service is unavailable or the `ai-search` flag is off. In production, the scraper runs in the separate `obrok_scraper` container (`src/scraper-worker.js`, `npm run start:scraper`) without an in-process vector index; the API's `vectorIndex` picks up the new embeddings via its 10-minute version check (`refreshIfStale`). Details: [Search](./search.md).
 
 ### Scripts
 
@@ -163,10 +163,11 @@ Both scripts load the repo-root `.env` through `scripts/load-env.js`.
 
 | Command | Effect |
 |---------|--------|
+| `npm run start:scraper` | Starts the long-running scraper worker (`src/scraper-worker.js`) used by `obrok_scraper` |
 | `npm run scrape` | All chains, then embedding sync |
 | `npm run scrape -- <key>` | One chain; an unknown key exits 1 and lists the keys |
-| `npm run scrape:db:wipe` | Empties `chains`, `markets`, `market_products`, `products`, `product_embeddings` (images stay) |
-| `npm run scrape:db:wipe -- <key>` | Deletes the chain's markets and **all** their price rows (hand-added too), products left with no price (admin-edited too) and their embeddings, then the chain |
+| `npm run scrape:db:wipe` | Empties `chains`, `markets`, `market_products`, `price_history`, `products`, `product_embeddings` (images stay) |
+| `npm run scrape:db:wipe -- <key>` | Deletes the chain's markets and **all** their price rows (hand-added too), their `price_history`, products left with no price (admin-edited too) and their embeddings, then the chain |
 
 ## Source Anchors
 

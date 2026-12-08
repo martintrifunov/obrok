@@ -7,9 +7,12 @@ const DEFAULT_FLAGS = [
 
 export const seedFeatureFlags = async () => {
   for (const { key, enabled, description } of DEFAULT_FLAGS) {
-    const existing = await FeatureFlagModel.findOne({ key }).exec();
-    if (!existing) {
-      await FeatureFlagModel.create({ key, enabled, description });
+    const result = await FeatureFlagModel.updateOne(
+      { key },
+      { $setOnInsert: { key, enabled, description } },
+      { upsert: true },
+    ).exec();
+    if (result.upsertedCount > 0) {
       console.log(`[SeedFeatureFlags] Seeded flag "${key}" = ${enabled}`);
     }
   }

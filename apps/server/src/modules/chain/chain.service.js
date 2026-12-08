@@ -11,6 +11,7 @@ export class ChainService {
     marketProductRepository,
     imageService,
     orphanProductService,
+    priceHistoryRepository = null,
   ) {
     this.chainRepository = chainRepository;
     this.imageRepository = imageRepository;
@@ -18,6 +19,7 @@ export class ChainService {
     this.marketProductRepository = marketProductRepository;
     this.imageService = imageService;
     this.orphanProductService = orphanProductService;
+    this.priceHistoryRepository = priceHistoryRepository;
   }
 
   async getAllChains({ page, limit, name }) {
@@ -70,6 +72,7 @@ export class ChainService {
         ...(await this.marketProductRepository.findProductIdsByMarket(market._id)),
       );
       await this.marketProductRepository.deleteByMarket(market._id);
+      await this.priceHistoryRepository?.deleteByMarket(market._id);
       await this.marketRepository.delete(market);
     }
     await this.chainRepository.delete(chain);

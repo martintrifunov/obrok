@@ -158,42 +158,47 @@ async function main() {
 
   const alwaysOn = { isEnabled: async () => true };
   const vectorIndex = new VectorIndex(new ProductEmbeddingRepository());
-  await vectorIndex.load();
 
-  const searchService = new SearchService(
-    new SearchRepository(),
-    embeddingService,
-    vectorIndex,
-    alwaysOn,
-  );
-  const smartSearchService = new SmartSearchService(intentParserService, searchService, alwaysOn, null);
+  try {
+    await vectorIndex.load();
 
-  const search = await evalSearch(searchService);
-  const searchCalls = { ...calls };
-  const ingredients = await evalIngredients(smartSearchService);
-  const meals = skipMeals ? [] : await evalMeals(intentParserService);
+    const searchService = new SearchService(
+      new SearchRepository(),
+      embeddingService,
+      vectorIndex,
+      alwaysOn,
+    );
+    const smartSearchService = new SmartSearchService(intentParserService, searchService, alwaysOn, null);
 
-  report("Product search (precision@5)", search, (r) =>
-    r.priceOk === null ? "" : r.priceOk ? "  [price order ok]" : "  [PRICE ORDER WRONG]",
-  );
-  report("Meal ingredient picks (share of markets priced with a right product)", ingredients, (r) => {
-    const usual = r.usual ? `usual ${r.usual.amount}${r.usual.unit}` : "no usual pack";
-    return `  (${r.markets} markets, ${usual}, ${pct(r.sized)} sized, median ${r.medianPrice} ден)`;
-  });
-  if (ingredients.length) {
-    const sized = ingredients.reduce((s, r) => s + r.sized, 0) / ingredients.length;
-    console.log(`=> pack size read from ${pct(sized)} of picked titles`);
-  }
-  report("Meal decomposition", meals, (r) => (r.intentOk ? "" : "  [NOT RECIPE]"));
+    const search = await evalSearch(searchService);
+    const searchCalls = { ...calls };
+    const ingredients = await evalIngredients(smartSearchService);
+    const meals = skipMeals ? [] : await evalMeals(intentParserService);
 
-  console.log(
-    `\nAPI calls: product search ${searchCalls.llm} LLM + ${searchCalls.embedding} embedding for ${search.length} queries; ` +
-      `total ${calls.llm} LLM, ${calls.embedding} embedding`,
-  );
+    report("Product search (precision@5)", search, (r) =>
+      r.priceOk === null ? "" : r.priceOk ? "  [price order ok]" : "  [PRICE ORDER WRONG]",
+    );
+    report("Meal ingredient picks (share of markets priced with a right product)", ingredients, (r) => {
+      const usual = r.usual ? `usual ${r.usual.amount}${r.usual.unit}` : "no usual pack";
+      return `  (${r.markets} markets, ${usual}, ${pct(r.sized)} sized, median ${r.medianPrice} ден)`;
+    });
+    if (ingredients.length) {
+      const sized = ingredients.reduce((s, r) => s + r.sized, 0) / ingredients.length;
+      console.log(`=> pack size read from ${pct(sized)} of picked titles`);
+    }
+    report("Meal decomposition", meals, (r) => (r.intentOk ? "" : "  [NOT RECIPE]"));
 
-  if (jsonOut) {
-    fs.writeFileSync(jsonOut, JSON.stringify({ search, ingredients, meals, calls }, null, 2));
-    console.log(`Saved ${jsonOut}`);
+    console.log(
+      `\nAPI calls: product search ${searchCalls.llm} LLM + ${searchCalls.embedding} embedding for ${search.length} queries; ` +
+        `total ${calls.llm} LLM, ${calls.embedding} embedding`,
+    );
+
+    if (jsonOut) {
+      fs.writeFileSync(jsonOut, JSON.stringify({ search, ingredients, meals, calls }, null, 2));
+      console.log(`Saved ${jsonOut}`);
+    }
+  } finally {
+    await vectorIndex.close();
   }
   await mongoose.disconnect();
 }

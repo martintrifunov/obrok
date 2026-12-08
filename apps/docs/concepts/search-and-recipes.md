@@ -29,7 +29,7 @@ flowchart TD
 
 Keyword search alone fails on synonyms and on Macedonian written in either Cyrillic or Latin script. Meaning-based (vector) search fixes that but is weaker at "the title literally says this". Obrok runs both and blends them, giving the keyword signal more weight.
 
-**Embeddings** are lists of numbers that place texts with similar meaning close together. Each product's title and category is embedded once, and again only when that text changes. A query is embedded at search time and compared with every product in an in-memory index. Scoring the whole catalogue matters: "паста" finds ФУСИЛИ even though the title shares no word with the query.
+**Embeddings** are lists of numbers that place texts with similar meaning close together. Each product's title and category is embedded once, and again only when that text changes. A query is embedded at search time and compared with every product in an in-memory `SharedArrayBuffer` index scanned off the main thread by `worker_threads`. Scoring the whole catalogue matters: "паста" finds ФУСИЛИ even though the title shares no word with the query.
 
 ### Why No Language Model for Product Search
 
@@ -49,7 +49,7 @@ Each ingredient is then matched by meaning, not by word: "паста" in a meal 
 
 ### The Budget Angle
 
-Every meal search is scored against the statutory daily meal allowance in North Macedonia (140 MKD per working day, Monday to Saturday, minus public holidays), which is where the app's name comes from. A store is "within budget" if the whole ingredient list fits that week's total.
+Every meal search is scored against the statutory daily meal allowance in North Macedonia (140 MKD per working day, Monday to Saturday, minus public holidays), which is where the app's name comes from. A store is "within budget" if the whole ingredient list fits that week's total. On the meal tab, users can click any ingredient chip to mark items they already have at home (oil, flour, eggs), instantly recalculating every market's basket total, budget fit, overflow markers, and sort order on the client.
 
 ### Distance
 

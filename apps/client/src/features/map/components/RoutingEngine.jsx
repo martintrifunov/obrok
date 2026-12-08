@@ -1,11 +1,10 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { Source, Layer, useMap } from "react-map-gl/maplibre";
-import { OSRM_URL } from "@/api/consts";
+import { OSRM_URL, OSRM_FOOT_URL } from "@/api/consts";
 
-const PROFILE_MAP = {
-  walking: "foot",
-  car: "car",
-  cycling: "bicycle",
+const PROFILE_CONFIG = {
+  walking: { profile: "foot", baseUrl: OSRM_FOOT_URL },
+  car: { profile: "car", baseUrl: OSRM_URL },
 };
 
 const LINE_STYLES = {
@@ -15,13 +14,6 @@ const LINE_STYLES = {
     opacity: 0.9,
     dasharray: [2, 2],
     cap: "butt",
-  },
-  cycling: {
-    color: "#FF0080",
-    width: 5,
-    opacity: 0.9,
-    dasharray: [0.5, 2],
-    cap: "round",
   },
   car: {
     color: "#FF073A",
@@ -81,8 +73,8 @@ const RoutingEngine = ({ startLng, startLat, endLng, endLat, mode }) => {
       return;
 
     const controller = new AbortController();
-    const profile = PROFILE_MAP[mode] || "foot";
-    const url = `${OSRM_URL}/${profile}/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson`;
+    const { profile, baseUrl } = PROFILE_CONFIG[mode] || PROFILE_CONFIG.walking;
+    const url = `${baseUrl}/${profile}/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson`;
 
     fetch(url, { signal: controller.signal })
       .then((res) => {

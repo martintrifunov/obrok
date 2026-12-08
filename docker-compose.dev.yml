@@ -3,10 +3,21 @@ services:
     container_name: obrok_osrm
     image: osrm/osrm-backend
     volumes:
-      - ./data/map:/data
+      - ./data/map/car:/data:ro
     command: osrm-routed --algorithm mld --port 5001 /data/macedonia-latest.osrm
     ports:
       - 5001:5001
+    networks:
+      - obrok_net
+
+  osrm-foot:
+    container_name: obrok_osrm_foot
+    image: osrm/osrm-backend
+    volumes:
+      - ./data/map/foot:/data:ro
+    command: osrm-routed --algorithm mld --port 5002 /data/macedonia-latest.osrm
+    ports:
+      - 5002:5002
     networks:
       - obrok_net
 

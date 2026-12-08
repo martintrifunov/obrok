@@ -17,9 +17,9 @@ if [[ ! "$email" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]]; then
   exit 1
 fi
 
-# nginx proxies /route/ to OSRM and won't start if OSRM isn't running.
-if ! ls ./data/map/*.osrm* >/dev/null 2>&1; then
-  echo "No OSRM data in ./data/map. Run ./init-route-data.sh first." >&2
+# nginx proxies /route/ to OSRM (car + foot) and won't start if either isn't running.
+if ! ls ./data/map/car/*.osrm* >/dev/null 2>&1 || ! ls ./data/map/foot/*.osrm* >/dev/null 2>&1; then
+  echo "No OSRM car/foot data in ./data/map. Run ./init-route-data.sh first." >&2
   exit 1
 fi
 
@@ -60,7 +60,7 @@ docker compose -f docker-compose.prod.yml run --rm --entrypoint "\
 echo "### Starting nginx ..."
 # Uses the release images named by OBROK_TAG in .env; missing ones are built locally
 # (build the docs first: apps/docs, npm run docs:build).
-docker compose -f docker-compose.prod.yml pull --ignore-pull-failures nginx api
+docker compose -f docker-compose.prod.yml pull --ignore-pull-failures nginx api scraper
 docker compose -f docker-compose.prod.yml up --force-recreate -d nginx
 
 echo "### Deleting dummy certificate for $cert_name ..."

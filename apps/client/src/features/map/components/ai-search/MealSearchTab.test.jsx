@@ -115,4 +115,54 @@ describe("MealSearchTab", () => {
       result.data.markets[0].products,
     );
   });
+
+  it("recalculates totals and budget when an ingredient is marked as already at home", async () => {
+    const mealResult = {
+      data: {
+        weeklyBudget: 120,
+        shoppingList: [
+          { name: "брашно", found: true },
+          { name: "млеко", found: true },
+        ],
+        markets: [
+          {
+            market,
+            distance: 1250,
+            matchCount: 2,
+            totalProducts: 2,
+            complete: true,
+            totalPrice: 180,
+            withinBudget: false,
+            overBudgetAmount: 60,
+            products: [
+              { name: "брашно", title: "Брашно Т-400 1кг", price: 80, overflow: false },
+              { name: "млеко", title: "Млеко 1л", price: 100, overflow: true },
+            ],
+          },
+        ],
+      },
+    };
+
+    renderTab({ query: "палачинки", result: mealResult, weeklyBudget: 120 });
+    expect(screen.getByText("Вкупно: 180 ден.")).toBeInTheDocument();
+    expect(screen.getByText("Доплата: 60 ден.")).toBeInTheDocument();
+
+    // Mark "брашно" as already at home -> remaining cost is 100 ден., within the 120 ден. budget.
+    await userEvent.click(screen.getByRole("button", { name: "брашно" }));
+
+    expect(screen.getByText("1/1 производи")).toBeInTheDocument();
+    expect(screen.getByText("Вкупно: 100 ден.")).toBeInTheDocument();
+    expect(screen.queryByText(/Доплата/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Брашно Т-400 1кг")).not.toBeInTheDocument();
+    expect(screen.getByText("Млеко 1л")).toBeInTheDocument();
+  });
+
+  it("shows an all-at-home message when every ingredient is checked off", async () => {
+    renderTab({ query: "палачинки", result });
+
+    await userEvent.click(screen.getByRole("button", { name: "брашно" }));
+    await userEvent.click(screen.getByRole("button", { name: "јајца" }));
+
+    expect(screen.getByText("Ги имаш сите состојки дома!")).toBeInTheDocument();
+  });
 });

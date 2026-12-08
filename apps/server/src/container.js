@@ -3,6 +3,7 @@ import { ImageRepository } from "./modules/image/image.repository.js";
 import { ChainRepository } from "./modules/chain/chain.repository.js";
 import { ProductRepository } from "./modules/product/product.repository.js";
 import { MarketProductRepository } from "./modules/product/market-product.repository.js";
+import { PriceHistoryRepository } from "./modules/product/price-history.repository.js";
 import { OrphanProductService } from "./modules/product/orphan-product.service.js";
 import { MarketRepository } from "./modules/market/market.repository.js";
 import { FeatureFlagRepository } from "./modules/feature-flag/feature-flag.repository.js";
@@ -50,6 +51,7 @@ const imageRepository = new ImageRepository();
 const chainRepository = new ChainRepository();
 const productRepository = new ProductRepository();
 const marketProductRepository = new MarketProductRepository();
+const priceHistoryRepository = new PriceHistoryRepository();
 const marketRepository = new MarketRepository();
 const featureFlagRepository = new FeatureFlagRepository();
 const productEmbeddingRepository = new ProductEmbeddingRepository();
@@ -62,6 +64,7 @@ const orphanProductService = new OrphanProductService(
   productRepository,
   marketProductRepository,
   productEmbeddingRepository,
+  priceHistoryRepository,
 );
 
 const chainService = new ChainService(
@@ -71,6 +74,7 @@ const chainService = new ChainService(
   marketProductRepository,
   imageService,
   orphanProductService,
+  priceHistoryRepository,
 );
 
 const productService = new ProductService(
@@ -80,6 +84,7 @@ const productService = new ProductService(
   marketProductRepository,
   productEmbeddingRepository,
   imageService,
+  priceHistoryRepository,
 );
 
 const marketService = new MarketService(
@@ -87,6 +92,7 @@ const marketService = new MarketService(
   chainRepository,
   marketProductRepository,
   orphanProductService,
+  priceHistoryRepository,
 );
 
 const geocoderService = new GeocoderService();
@@ -129,6 +135,7 @@ export const scraperService = new ScraperService(
   imageRepository,
   geocoderService,
   orphanProductService,
+  priceHistoryRepository,
 );
 
 export const authController = new AuthController(authService, tokenService);

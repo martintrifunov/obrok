@@ -22,7 +22,7 @@ If location is denied, unavailable or times out, routing stays disabled; browsin
 
 1. Clicking a pin opens a popup with the market name, chain logo, a "Products" button, a directions button and the last scrape time.
 2. The directions button sets the route start to the user's location and the end to the pin. It does nothing if the user has not been located, and it is disabled while a route is active.
-3. `RoutingEngine` requests the route from OSRM and fits the map to it. Route controls appear: mode buttons (walking, car, cycling) and a cancel button that clears the route and resets the mode to walking.
+3. `RoutingEngine` requests the route from the matching OSRM profile container (`obrok_osrm_foot` or `obrok_osrm`) and fits the map to it. Route controls appear: mode buttons (walking, car) and a cancel button that clears the route and resets the mode to walking.
 
 ### Directions From AI Search
 

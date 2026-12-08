@@ -88,4 +88,18 @@ describe("SearchService", () => {
     expect(result.data).toEqual([]);
     expect(embeddingService.generateEmbedding).not.toHaveBeenCalled();
   });
+
+  it("degrades to keyword-only when vectorIndex.search rejects", async () => {
+    featureFlagService.isEnabled.mockResolvedValue(true);
+    embeddingService.generateEmbedding.mockResolvedValue([1, 0]);
+    vectorIndex.search.mockRejectedValue(new Error("Vector worker exited"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await service.search({ q: "леб", page: 1, limit: 10 });
+    expect(result.data).toEqual([]);
+    expect(vectorIndex.search).toHaveBeenCalledTimes(1);
+
+    const ingredient = await service.findIngredientCandidates("леб");
+    expect(ingredient).toBeNull();
+  });
 });

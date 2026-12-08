@@ -15,11 +15,13 @@ The product catalog and its prices. A product has one row per market it is sold 
 | File | Role |
 |------|------|
 | `product.routes.js` / `product.controller.js` | Routes and HTTP handlers |
-| `product.schema.js` | Zod schemas (query, create, update, categories) |
-| `product.service.js` | CRUD and price-ownership checks |
+| `product.schema.js` | Zod schemas (query, create, update, categories, price history query) |
+| `product.service.js` | CRUD, price-ownership checks, and price history analytics |
 | `product.model.js` / `product.repository.js` | Product schema and data access (incl. scraper upsert, orphan queries) |
 | `market-product.model.js` / `market-product.repository.js` | Price rows (collection `market_products`) |
-| `orphan-product.service.js` | Removes unpriced scraper-made products and their embeddings |
+| `price-history.model.js` / `price-history.repository.js` | Delta-only price observations (collection `price_history`) |
+| `price-history.analytics.js` | Summarizes min/median/max and classifies real vs. suspicious discounts |
+| `orphan-product.service.js` | Removes unpriced scraper-made products, their embeddings, and their price history |
 
 ### Endpoints
 
@@ -29,6 +31,7 @@ Mounted at `/api/products`. "Admin" means `verifyJWT` + `verifyAdmin`. Update an
 |--------|------|------|-------------|
 | `GET` | `/products` | Public | List. Query: `page`, `limit`, `title`, `category`, `marketId`, `minPrice`, `maxPrice` |
 | `GET` | `/products/categories` | Public | Distinct non-null categories; with `marketId`, only that market's (sorted) |
+| `GET` | `/products/:id/price-history` | Public | Delta price history and discount summary. Query: optional `marketId`, `days` (7–365, default 90) |
 | `GET` | `/products/:id` | Public | Product with image and every price row (market, chain, chain image) |
 | `POST` | `/products` | Admin | Create. Body: `title` (required), optional `description`, `category`, `image`, and `market` + `price` together for a first hand-added price |
 | `PUT` | `/products` | Admin | Update fields and hand-added prices (see below). `image: null` clears the image |
@@ -60,6 +63,24 @@ lastSeenAt : Date (null = hand-added; set by the scraper on every run that sees 
 ```
 
 Indexes: unique `(market, product)` (one price per product per market), `(market, lastSeenAt)` for stale cleanup, `(product)` for search lookups.
+
+**PriceHistory** (`price_history`)
+```
+market        : ObjectId -> Market (required)
+product       : ObjectId -> Product (required)
+price         : Number (required)
+previousPrice : Number (nullable; null on first observation)
+change        : Number (price - previousPrice, or 0)
+changePercent : Number (nullable; percentage delta)
+recordedAt    : Date (required)
+```
+
+Indexes: `(product, market, recordedAt: -1)` and `(recordedAt: -1)`. Only new or changed prices are stored (`recordDeltas`), avoiding bloat across twice-weekly scrapes. `GET /api/products/:id/price-history` returns `{ history, summary }` where `summary` (`summarizePriceHistory`) includes `minPrice`, `medianPrice`, `maxPrice`, `lastChange`, `lastChangePercent`, and `discountStatus`:
+
+- `real-discount`: latest price dropped by `>= 5%` without a pre-discount markup.
+- `fake-discount`: latest price dropped by `>= 5%`, but the prior price had been raised above an earlier baseline within the preceding 14 days and the new price is still `>= 98%` of that baseline.
+- `price-increase`: latest price rose by `>= 5%`.
+- `stable`: change under 5% or single observation.
 
 ### Price Ownership
 
@@ -104,6 +125,8 @@ erDiagram
 | `apps/server/src/modules/product/market-product.repository.js` | Market-scoped listing, manual price writes, scraper cleanup queries |
 | `apps/server/src/modules/product/product.repository.js` | Scraper upsert, scraper-made filter |
 | `apps/server/src/modules/product/orphan-product.service.js` | Orphan removal and startup sweep |
+| `apps/server/src/modules/product/price-history.repository.js` | Delta-only price history writes and queries |
+| `apps/server/src/modules/product/price-history.analytics.js` | Min/median/max summary and real vs. fake discount classification |
 
 ## Risks and Trade-offs
 

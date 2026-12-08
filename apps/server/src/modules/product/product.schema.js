@@ -76,3 +76,8 @@ export const updateProductSchema = z.object({
 export const categoriesQuerySchema = z.object({
   marketId: zodObjectId.optional(),
 });
+
+export const priceHistoryQuerySchema = z.object({
+  marketId: zodObjectId.optional(),
+  days: z.coerce.number().int().min(7).max(365).default(90),
+});

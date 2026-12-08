@@ -37,4 +37,12 @@ export class ProductController {
     );
     res.status(200).json(categories);
   };
+
+  getPriceHistory = async (req, res) => {
+    const result = await this.productService.getPriceHistory(
+      req.params.id,
+      req.query,
+    );
+    res.status(200).json(result);
+  };
 }

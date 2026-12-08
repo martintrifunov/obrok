@@ -7,6 +7,7 @@ const COLLECTIONS_TO_WIPE = [
   "chains",
   "markets",
   "market_products",
+  "price_history",
   "products",
   "product_embeddings",
 ];
@@ -54,6 +55,11 @@ async function wipeChain(db, chainKey) {
     .collection("market_products")
     .deleteMany({ market: { $in: marketIds } });
   console.log(`- market_products: deleted ${mpResult.deletedCount}`);
+
+  const phResult = await db
+    .collection("price_history")
+    .deleteMany({ market: { $in: marketIds } });
+  console.log(`- price_history: deleted ${phResult.deletedCount}`);
 
   let orphanedProducts = [];
   if (affectedProducts.length > 0) {

@@ -19,8 +19,9 @@ alias dc='docker compose -f docker-compose.prod.yml'
 ### Health Check
 
 ```bash
-dc ps                       # all five services up, db "healthy"
+dc ps                       # all seven services up, db "healthy"
 dc logs api --tail=200
+dc logs scraper --tail=200
 dc logs nginx --tail=200
 curl -sI https://obrok.net | head -1
 curl -sI https://docs.obrok.net | head -1
@@ -65,26 +66,27 @@ curl -sI https://docs.obrok.net | head -1
 ### Nginx Does Not Start
 
 - **Symptom**: `obrok_nginx` exits right after start; the log mentions `host not found in upstream` or a missing certificate file.
-- **Cause**: Nginx resolves `obrok_api` and `obrok_osrm` at startup, and needs `data/certbot/conf/live/obrok.net/*.pem`.
-- **Fix**: `dc up -d api osrm`, check `ls data/map/*.osrm*` and `ls data/certbot/conf/live/obrok.net/`, then `dc up -d nginx`. With no certificate at all, run `init-ssl.sh`.
+- **Cause**: Nginx resolves `obrok_api`, `obrok_osrm`, and `obrok_osrm_foot` at startup, and needs `data/certbot/conf/live/obrok.net/*.pem`.
+- **Fix**: `dc up -d api osrm osrm-foot`, check `ls data/map/car/*.osrm*`, `ls data/map/foot/*.osrm*`, and `ls data/certbot/conf/live/obrok.net/`, then `dc up -d nginx`. With no certificate at all, run `init-ssl.sh`.
 
 ### Routing Broken Or Map Data Outdated
 
 - **Symptom**: route requests to `/route/v1/...` return `502` or wrong routes.
-- **Cause**: `obrok_osrm` is down, or `data/map` is missing or stale.
+- **Cause**: `obrok_osrm` or `obrok_osrm_foot` is down, or `data/map/car` / `data/map/foot` is missing or stale.
 - **Fix**:
 
   ```bash
-  dc logs osrm --tail=100
+  dc logs osrm osrm-foot --tail=100
   curl -s "https://obrok.net/route/v1/driving/21.43,41.99;21.45,42.00?overview=false" | head -c 200
+  curl -s "https://obrok.net/route/v1/foot/21.43,41.99;21.45,42.00?overview=false" | head -c 200
   ```
 
   To refresh the map data:
 
   ```bash
   cp -r data/map data/map.bak
-  ./init-route-data.sh                  # replaces the download and rebuilds the .osrm files
-  dc restart osrm
+  ./init-route-data.sh                  # replaces the download and rebuilds both car and foot .osrm graphs
+  dc restart osrm osrm-foot
   ```
 
 ### Report Stuck Or Download Fails
@@ -101,15 +103,15 @@ curl -sI https://docs.obrok.net | head -1
 ### Re-Scrape Or Wipe A Chain
 
 - **When**: a chain's prices look wrong or stale and the scheduled scrape (03:00 Europe/Skopje, Monday and Thursday) is too far away.
-- **Commands** (keys: `vero`, `ramstore`, `stokomak`, `kam`):
+- **Commands** (keys: `vero`, `ramstore`, `stokomak`, `kam` — run in `obrok_scraper`, since `obrok_api` does not ship Chromium):
 
   ```bash
-  docker exec obrok_api npm run scrape kam              # one chain; omit the key for all
-  docker exec obrok_api npm run scrape:db:wipe kam      # delete one chain's data (omit the key to wipe ALL scraped data)
-  docker exec obrok_api npm run embeddings:generate     # embed new products if the scrape skipped it
+  docker exec obrok_scraper npm run scrape kam              # one chain; omit the key for all
+  docker exec obrok_scraper npm run scrape:db:wipe kam      # delete one chain's data (omit the key to wipe ALL scraped data)
+  docker exec obrok_scraper npm run embeddings:generate     # embed new products if the scrape skipped it
   ```
 
-  The scrape syncs embeddings itself when the `ai-search` flag is on and `GEMINI_API_KEY` is set. Script behavior and database selection are described in [Server npm Scripts](/deployment/dev-environment#server-npm-scripts). `lint`, `typecheck` and `test` do not work in the production container because dev dependencies are not installed.
+  The scrape syncs embeddings itself when the `ai-search` flag is on and `GEMINI_API_KEY` is set, and `obrok_api`'s vector index picks up the new embeddings automatically within 10 minutes. Script behavior and database selection are described in [Server npm Scripts](/deployment/dev-environment#server-npm-scripts). `lint`, `typecheck` and `test` do not work in the production containers because dev dependencies are not installed.
 
 ### Docs Site Shows An Old Version
 

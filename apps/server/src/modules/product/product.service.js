@@ -2,6 +2,7 @@ import { NotFoundError } from "../../shared/errors/NotFoundError.js";
 import { ValidationError } from "../../shared/errors/ValidationError.js";
 import { buildPaginationMeta } from "../../shared/utils/buildPaginationMeta.js";
 import { sanitizeRichTextHtml } from "../../shared/utils/sanitizeHtml.js";
+import { summarizePriceHistory } from "./price-history.analytics.js";
 
 export class ProductService {
   constructor(
@@ -11,6 +12,7 @@ export class ProductService {
     marketProductRepository,
     productEmbeddingRepository,
     imageService,
+    priceHistoryRepository = null,
   ) {
     this.productRepository = productRepository;
     this.marketRepository = marketRepository;
@@ -18,6 +20,7 @@ export class ProductService {
     this.marketProductRepository = marketProductRepository;
     this.productEmbeddingRepository = productEmbeddingRepository;
     this.imageService = imageService;
+    this.priceHistoryRepository = priceHistoryRepository;
   }
 
   async getAllProducts({ page, limit, title, category, marketId, minPrice, maxPrice }) {
@@ -66,6 +69,9 @@ export class ProductService {
         product: product._id,
         price,
       });
+      await this.priceHistoryRepository?.recordDeltas([
+        { market, product: product._id, price, previousPrice: null },
+      ]);
     }
 
     return product;
@@ -88,11 +94,15 @@ export class ProductService {
 
     // Validate price changes before saving anything, so a rejected request changes nothing.
     const changedMarkets = [...prices.map((p) => p.market), ...removedMarkets];
+    const previousPriceByMarket = new Map();
     if (changedMarkets.length) {
       const manual = await this.marketProductRepository.findManualByProduct(
         id,
         changedMarkets,
       );
+      for (const mp of manual) {
+        previousPriceByMarket.set(mp.market.toString(), mp.price);
+      }
       const manualMarkets = new Set(manual.map((mp) => mp.market.toString()));
       if (changedMarkets.some((m) => !manualMarkets.has(m.toString()))) {
         throw new ValidationError({
@@ -120,6 +130,25 @@ export class ProductService {
     await this.marketProductRepository.updateManualPrices(id, prices);
     await this.marketProductRepository.deleteManualByMarkets(id, removedMarkets);
     await this.marketProductRepository.insertManualPrices(id, addedPrices);
+    if (this.priceHistoryRepository) {
+      const deltas = [
+        ...prices.map(({ market, price }) => ({
+          market,
+          product: id,
+          price,
+          previousPrice: previousPriceByMarket.get(market.toString()) ?? null,
+        })),
+        ...addedPrices.map(({ market, price }) => ({
+          market,
+          product: id,
+          price,
+          previousPrice: null,
+        })),
+      ];
+      if (deltas.length) {
+        await this.priceHistoryRepository.recordDeltas(deltas);
+      }
+    }
     return saved;
   }
 
@@ -150,9 +179,30 @@ export class ProductService {
     if (!product) throw new NotFoundError(`No product matches ID ${id}.`);
 
     await this.marketProductRepository.deleteByProduct(id);
+    await this.priceHistoryRepository?.deleteByProduct(id);
     await this.productEmbeddingRepository.deleteByProduct(id);
     await this.productRepository.delete(product);
     await this.imageService.deleteIfUnused(product.image?._id ?? product.image);
+  }
+
+  /**
+   * @param {string} id
+   * @param {{ marketId?: string, days?: number }} [options]
+   */
+  async getPriceHistory(id, { marketId, days } = {}) {
+    const exists =
+      typeof this.productRepository.exists === "function"
+        ? await this.productRepository.exists(id)
+        : Boolean(await this.productRepository.findById(id));
+    if (!exists) throw new NotFoundError(`No product matches ID ${id}.`);
+
+    const history = this.priceHistoryRepository
+      ? await this.priceHistoryRepository.findByProduct(id, { marketId, days })
+      : [];
+    return {
+      history,
+      summary: summarizePriceHistory(history),
+    };
   }
 
   async getCategories(marketId) {

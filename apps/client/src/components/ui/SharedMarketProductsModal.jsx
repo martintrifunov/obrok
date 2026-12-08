@@ -8,6 +8,7 @@ import {
   Box,
   Card,
   CardContent,
+  Collapse,
   useTheme,
   TextField,
   Pagination,
@@ -22,8 +23,10 @@ import SearchIcon from "@mui/icons-material/Search";
 import FilterListIcon from "@mui/icons-material/FilterList";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
+import ShowChartIcon from "@mui/icons-material/ShowChart";
 import { BASE_URL } from "@/api/consts";
 import getCategoryIcon from "@/components/ui/categoryIcons";
+import ProductPriceHistory from "@/components/ui/ProductPriceHistory";
 import {
   useMarketProducts,
   useCategories,
@@ -54,6 +57,7 @@ const SharedMarketProductsModal = ({
   const [titleInput, setTitleInput] = useState("");
   const [categoryInput, setCategoryInput] = useState("");
   const [aiMode, setAiMode] = useState(false);
+  const [expandedHistoryId, setExpandedHistoryId] = useState(null);
 
   const [debouncedTitle, setDebouncedTitle] = useState("");
   const [debouncedCategory, setDebouncedCategory] = useState("");
@@ -61,6 +65,7 @@ const SharedMarketProductsModal = ({
   const handleAiModeToggle = () => {
     setAiMode((prev) => !prev);
     setPage(1);
+    setExpandedHistoryId(null);
   };
 
   useEffect(() => {
@@ -68,6 +73,7 @@ const SharedMarketProductsModal = ({
       setDebouncedTitle(titleInput);
       setDebouncedCategory(categoryInput);
       setPage(1);
+      setExpandedHistoryId(null);
     }, 500);
     return () => clearTimeout(timer);
   }, [titleInput, categoryInput]);
@@ -83,6 +89,7 @@ const SharedMarketProductsModal = ({
       setCategoryInput("");
       setPage(1);
       setAiMode(false);
+      setExpandedHistoryId(null);
     } else {
       if (initialSearch) {
         setTitleInput(initialSearch);
@@ -358,15 +365,17 @@ const SharedMarketProductsModal = ({
             <Box display="flex" flexDirection="column" gap={2}>
               {products.map((item) => {
                 const p = item.product || item;
+                const productId = p?._id;
                 const price = item.price || p.price || "N/A";
                 const CategoryIcon = getCategoryIcon(p?.category);
+                const isHistoryOpen = Boolean(productId && expandedHistoryId === productId);
 
                 return (
                   <Card
-                    key={item._id}
+                    key={item._id ?? productId}
                     sx={{
                       display: "flex",
-                      flexDirection: isMobile ? "column" : "row",
+                      flexDirection: "column",
                       borderRadius: 2,
                       border: `1px solid ${theme.palette.divider}`,
                       boxShadow: "0px 2px 10px rgba(0,0,0,0.03)",
@@ -375,112 +384,160 @@ const SharedMarketProductsModal = ({
                   >
                     <Box
                       sx={{
-                        width: isMobile ? "100%" : 140,
-                        height: isMobile ? 140 : 140,
-                        flexShrink: 0,
-                        position: "relative",
-                        backgroundColor:
-                          theme.palette.mode === "dark"
-                            ? "grey.900"
-                            : "grey.100",
-                        borderRight: isMobile
-                          ? "none"
-                          : `1px solid ${theme.palette.divider}`,
-                        borderBottom: isMobile
-                          ? `1px solid ${theme.palette.divider}`
-                          : "none",
                         display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
+                        flexDirection: isMobile ? "column" : "row",
                       }}
                     >
-                      {p?.image ? (
-                        <>
-                          <Box
-                            component="img"
-                            src={`${BASE_URL}${p.image.url}`}
-                            alt={p.title}
-                            sx={{
-                              width: "100%",
-                              height: "100%",
-                              objectFit: "cover",
-                            }}
+                      <Box
+                        sx={{
+                          width: isMobile ? "100%" : 140,
+                          height: isMobile ? 140 : 140,
+                          flexShrink: 0,
+                          position: "relative",
+                          backgroundColor:
+                            theme.palette.mode === "dark"
+                              ? "grey.900"
+                              : "grey.100",
+                          borderRight: isMobile
+                            ? "none"
+                            : `1px solid ${theme.palette.divider}`,
+                          borderBottom: isMobile
+                            ? `1px solid ${theme.palette.divider}`
+                            : "none",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        {p?.image ? (
+                          <>
+                            <Box
+                              component="img"
+                              src={`${BASE_URL}${p.image.url}`}
+                              alt={p.title}
+                              sx={{
+                                width: "100%",
+                                height: "100%",
+                                objectFit: "cover",
+                              }}
+                            />
+                            <Box
+                              sx={{
+                                position: "absolute",
+                                bottom: 6,
+                                left: 6,
+                                backgroundColor: "rgba(0, 0, 0, 0.55)",
+                                borderRadius: "8px",
+                                padding: "3px 6px",
+                                display: "flex",
+                                alignItems: "center",
+                              }}
+                            >
+                              <CategoryIcon
+                                sx={{ fontSize: 18, color: "#fff" }}
+                              />
+                            </Box>
+                          </>
+                        ) : (
+                          <CategoryIcon
+                            sx={{ fontSize: 44, color: theme.palette.grey[400] }}
                           />
+                        )}
+                      </Box>
+
+                      <CardContent
+                        sx={{ flexGrow: 1, p: 2, "&:last-child": { pb: 2 } }}
+                      >
+                        <Box
+                          display="flex"
+                          justifyContent="space-between"
+                          alignItems="flex-start"
+                        >
+                          <Box sx={{ minWidth: 0, flex: 1, overflow: "hidden" }}>
+                            <Typography
+                              variant="subtitle1"
+                              fontWeight="bold"
+                              lineHeight={1.2}
+                            >
+                              {p?.title || "No Title"}
+                            </Typography>
+                            {p?.category && (
+                              <Chip
+                                label={p.category}
+                                size="small"
+                                variant="outlined"
+                                sx={{ mt: 1, borderRadius: 1, maxWidth: "100%" }}
+                              />
+                            )}
+                          </Box>
                           <Box
                             sx={{
-                              position: "absolute",
-                              bottom: 6,
-                              left: 6,
-                              backgroundColor: "rgba(0, 0, 0, 0.55)",
-                              borderRadius: "8px",
-                              padding: "3px 6px",
                               display: "flex",
                               alignItems: "center",
+                              gap: 0.5,
+                              ml: 1,
+                              flexShrink: 0,
                             }}
                           >
-                            <CategoryIcon
-                              sx={{ fontSize: 18, color: "#fff" }}
-                            />
+                            <Typography
+                              variant="subtitle1"
+                              color="primary.main"
+                              fontWeight="bold"
+                              whiteSpace="nowrap"
+                            >
+                              {price} ден.
+                            </Typography>
+                            {productId && (
+                              <Tooltip
+                                title={
+                                  isHistoryOpen
+                                    ? "Скриј историја на цени"
+                                    : "Историја на цени"
+                                }
+                              >
+                                <IconButton
+                                  size="small"
+                                  aria-label="Историја на цени"
+                                  aria-expanded={isHistoryOpen}
+                                  color={isHistoryOpen ? "primary" : "default"}
+                                  onClick={() =>
+                                    setExpandedHistoryId((prev) =>
+                                      prev === productId ? null : productId,
+                                    )
+                                  }
+                                >
+                                  <ShowChartIcon fontSize="small" />
+                                </IconButton>
+                              </Tooltip>
+                            )}
                           </Box>
-                        </>
-                      ) : (
-                        <CategoryIcon
-                          sx={{ fontSize: 44, color: theme.palette.grey[400] }}
-                        />
-                      )}
+                        </Box>
+                        {p?.description && (
+                          <Typography
+                            variant="body2"
+                            color="text.secondary"
+                            sx={{
+                              mt: 1.5,
+                              display: "-webkit-box",
+                              WebkitLineClamp: 2,
+                              WebkitBoxOrient: "vertical",
+                              overflow: "hidden",
+                            }}
+                          >
+                            {stripHtmlAndDecode(p.description)}
+                          </Typography>
+                        )}
+                      </CardContent>
                     </Box>
 
-                    <CardContent
-                      sx={{ flexGrow: 1, p: 2, "&:last-child": { pb: 2 } }}
-                    >
-                      <Box
-                        display="flex"
-                        justifyContent="space-between"
-                        alignItems="flex-start"
-                      >
-                        <Box sx={{ minWidth: 0, flex: 1, overflow: "hidden" }}>
-                          <Typography
-                            variant="subtitle1"
-                            fontWeight="bold"
-                            lineHeight={1.2}
-                          >
-                            {p?.title || "No Title"}
-                          </Typography>
-                          {p?.category && (
-                            <Chip
-                              label={p.category}
-                              size="small"
-                              variant="outlined"
-                              sx={{ mt: 1, borderRadius: 1, maxWidth: "100%" }}
-                            />
-                          )}
-                        </Box>
-                        <Typography
-                          variant="subtitle1"
-                          color="primary.main"
-                          fontWeight="bold"
-                          whiteSpace="nowrap"
-                          ml={1}
-                        >
-                          {price} ден.
-                        </Typography>
-                      </Box>
-                      {p?.description && (
-                        <Typography
-                          variant="body2"
-                          color="text.secondary"
-                          sx={{
-                            mt: 1.5,
-                            display: "-webkit-box",
-                            WebkitLineClamp: 2,
-                            WebkitBoxOrient: "vertical",
-                            overflow: "hidden",
-                          }}
-                        >
-                          {stripHtmlAndDecode(p.description)}
-                        </Typography>
-                      )}
-                    </CardContent>
+                    {productId && (
+                      <Collapse in={isHistoryOpen} unmountOnExit>
+                        <ProductPriceHistory
+                          productId={productId}
+                          marketId={marketId}
+                        />
+                      </Collapse>
+                    )}
                   </Card>
                 );
               })}
@@ -501,7 +558,10 @@ const SharedMarketProductsModal = ({
             <Pagination
               count={pagination.totalPages}
               page={page}
-              onChange={(e, val) => setPage(val)}
+              onChange={(e, val) => {
+                setPage(val);
+                setExpandedHistoryId(null);
+              }}
               color="primary"
               shape="rounded"
               size={isMobile ? "small" : "medium"}
