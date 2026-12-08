@@ -32,10 +32,6 @@ app.use(
   }),
 );
 app.use(cors(corsOptions));
-app.use(express.urlencoded({ limit: "1mb", extended: false }));
-app.use(express.json({ limit: "1mb" }));
-app.use(cookieParser());
-app.use(visitorTracking);
 app.use(
   "/uploads",
   express.static(path.resolve("src/uploads"), {
@@ -47,6 +43,10 @@ app.use(
     },
   }),
 );
+app.use(express.urlencoded({ limit: "1mb", extended: false }));
+app.use(express.json({ limit: "1mb" }));
+app.use(cookieParser());
+app.use("/api", visitorTracking);
 
 app.use("/api", apiLimiter);
 app.use("/api", authRouter);

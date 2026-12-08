@@ -48,15 +48,19 @@ export class TokenService {
       httpOnly: true,
       secure: true,
       sameSite: "Lax",
+      path: "/api",
       maxAge: 24 * 60 * 60 * 1000,
     });
   }
 
   clearRefreshTokenCookie(res) {
-    res.clearCookie("jwt", {
+    const base = {
       httpOnly: true,
       secure: true,
       sameSite: "Lax",
-    });
+    };
+    res.clearCookie("jwt", { ...base, path: "/api" });
+    // Clear legacy root-scoped cookie for sessions issued before path scoping.
+    res.clearCookie("jwt", { ...base, path: "/" });
   }
 }
