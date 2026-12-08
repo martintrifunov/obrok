@@ -9,7 +9,7 @@ const makeReq = (payload) => ({
   headers: { authorization: `Bearer ${jwt.sign(payload, SECRET)}` },
 });
 
-const makeRes = () => ({ sendStatus: vi.fn() });
+const makeRes = () => ({ sendStatus: vi.fn(), setHeader: vi.fn() });
 
 beforeAll(() => {
   process.env.ACCESS_TOKEN_SECRET = SECRET;
@@ -26,6 +26,7 @@ describe("verifyJWT", () => {
     expect(next).toHaveBeenCalled();
     expect(req.user).toBe("admin");
     expect(req.role).toBe("admin");
+    expect(res.setHeader).toHaveBeenCalledWith("Cache-Control", "no-store");
   });
 
   it("returns 401 for a signed token without UserInfo", () => {

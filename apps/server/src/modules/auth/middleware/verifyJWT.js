@@ -13,6 +13,8 @@ const verifyJWT = (req, res, next) => {
     { algorithms: ["HS256"] },
     (err, decoded) => {
       if (err || !decoded?.UserInfo) return res.sendStatus(401);
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Pragma", "no-cache");
       req.user = decoded.UserInfo.username;
       req.role = decoded.UserInfo.role;
       next();

@@ -18,12 +18,16 @@ export class AuthController {
       existingRefreshToken,
     );
 
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Pragma", "no-cache");
     this.tokenService.setRefreshTokenCookie(res, newRefreshToken);
     res.status(200).json({ accessToken });
   };
 
   logout = async (req, res) => {
     const refreshToken = req.cookies?.jwt;
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Pragma", "no-cache");
     this.tokenService.clearRefreshTokenCookie(res);
     await this.authService.logout(refreshToken);
     res.sendStatus(204);
@@ -31,6 +35,8 @@ export class AuthController {
 
   refresh = async (req, res) => {
     const existingRefreshToken = req.cookies?.jwt;
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Pragma", "no-cache");
     this.tokenService.clearRefreshTokenCookie(res);
 
     const { accessToken, newRefreshToken } =
