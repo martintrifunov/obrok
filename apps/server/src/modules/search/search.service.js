@@ -86,6 +86,7 @@ export class SearchService {
     if (!queryEmbedding) return null;
 
     const hits = await this.#nearestPriced(queryEmbedding, VECTOR_OVERFETCH);
+    if (hits === null) return null;
     if (!hits.length) return [];
 
     const floor = hits[0].score - INGREDIENT_WINDOW;
@@ -110,7 +111,13 @@ export class SearchService {
 
   /** Nearest products across the catalogue that are still sold somewhere. */
   async #nearestPriced(queryEmbedding, k) {
-    const nearest = await this.vectorIndex.search(queryEmbedding, { k });
+    let nearest;
+    try {
+      nearest = await this.vectorIndex.search(queryEmbedding, { k });
+    } catch (err) {
+      console.error("[Search] Vector scan failed, falling back to keyword search:", err.message);
+      return null;
+    }
     const priced = new Set(await this.searchRepository.keepPriced(nearest.map((h) => h.productId)));
     return nearest.filter((h) => priced.has(h.productId));
   }
@@ -120,17 +127,22 @@ export class SearchService {
    * signals are known for each candidate.
    */
   async #vectorSearch(queryEmbedding, marketId, keywordHits) {
-    const hits = marketId
-      ? await this.vectorIndex.search(queryEmbedding, {
-        k: VECTOR_LIMIT,
-        productIds: await this.searchRepository.findMarketProductIds(marketId),
-      })
-      : (await this.#nearestPriced(queryEmbedding, VECTOR_OVERFETCH)).slice(0, VECTOR_LIMIT);
+    try {
+      const hits = marketId
+        ? await this.vectorIndex.search(queryEmbedding, {
+          k: VECTOR_LIMIT,
+          productIds: await this.searchRepository.findMarketProductIds(marketId),
+        })
+        : ((await this.#nearestPriced(queryEmbedding, VECTOR_OVERFETCH)) ?? []).slice(0, VECTOR_LIMIT);
 
-    const seen = new Set(hits.map((h) => h.productId));
-    const unscored = keywordHits.map((h) => h.productId).filter((id) => !seen.has(id));
-    const extra = await this.vectorIndex.search(queryEmbedding, { k: unscored.length, productIds: unscored });
-    return [...hits, ...extra].sort((a, b) => b.score - a.score);
+      const seen = new Set(hits.map((h) => h.productId));
+      const unscored = keywordHits.map((h) => h.productId).filter((id) => !seen.has(id));
+      const extra = await this.vectorIndex.search(queryEmbedding, { k: unscored.length, productIds: unscored });
+      return [...hits, ...extra].sort((a, b) => b.score - a.score);
+    } catch (err) {
+      console.error("[Search] Vector scan failed, continuing with keyword results:", err.message);
+      return [];
+    }
   }
 
   async #keywordSearch(query, marketId, limit) {

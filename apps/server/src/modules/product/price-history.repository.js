@@ -54,6 +54,7 @@ export class PriceHistoryRepository {
     const docs = await PriceHistoryModel.find(query)
       .sort({ recordedAt: -1 })
       .limit(MAX_HISTORY_ENTRIES)
+      .select("market price previousPrice change changePercent recordedAt")
       .populate({
         path: "market",
         select: "name chain",

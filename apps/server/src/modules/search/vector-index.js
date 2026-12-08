@@ -256,9 +256,13 @@ export class VectorIndex {
 
     const slot = this.#pickWorker();
     const id = this.nextRequestId++;
+    /** @type {ArrayBuffer[]} */
+    const transferList = [];
+    if (query.buffer instanceof ArrayBuffer) transferList.push(query.buffer);
+    if (rows && rows.buffer instanceof ArrayBuffer) transferList.push(rows.buffer);
     const hits = await new Promise((resolve, reject) => {
       slot.pending.set(id, { resolve, reject });
-      slot.worker.postMessage({ type: "search", id, query, k, rows });
+      slot.worker.postMessage({ type: "search", id, query, k, rows }, transferList);
     });
 
     return hits.map(({ row, score }) => ({ productId: idsSnapshot[row], score }));

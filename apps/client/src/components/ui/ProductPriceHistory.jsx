@@ -26,6 +26,16 @@ const formatShortDate = (value) => {
   return d.toLocaleDateString("mk-MK", { day: "2-digit", month: "2-digit" });
 };
 
+const formatFullDate = (value) => {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("mk-MK", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+};
+
 const getStatusBadge = (summary) => {
   if (!summary) return null;
   const pct = summary.lastChangePercent;
@@ -64,9 +74,19 @@ const ProductPriceHistory = ({ productId, marketId, days = 90 }) => {
     days,
   });
 
+  const containerSx = {
+    px: 2,
+    py: 1.5,
+    borderTop: `1px solid ${theme.palette.divider}`,
+    backgroundColor:
+      theme.palette.mode === "dark"
+        ? "rgba(255, 255, 255, 0.02)"
+        : "rgba(0, 0, 0, 0.015)",
+  };
+
   if (isLoading) {
     return (
-      <Box sx={{ display: "flex", justifyContent: "center", py: 2 }}>
+      <Box sx={{ ...containerSx, display: "flex", justifyContent: "center" }}>
         <CircularProgress size={20} />
       </Box>
     );
@@ -74,9 +94,11 @@ const ProductPriceHistory = ({ productId, marketId, days = 90 }) => {
 
   if (isError) {
     return (
-      <Typography variant="caption" color="error" sx={{ display: "block", py: 1 }}>
-        Не може да се вчита историјата на цени.
-      </Typography>
+      <Box sx={containerSx}>
+        <Typography variant="caption" color="error">
+          Не може да се вчита историјата на цени.
+        </Typography>
+      </Box>
     );
   }
 
@@ -85,34 +107,23 @@ const ProductPriceHistory = ({ productId, marketId, days = 90 }) => {
 
   if (history.length === 0) {
     return (
-      <Typography
-        variant="caption"
-        color="text.secondary"
-        sx={{ display: "block", py: 1 }}
-      >
-        Сè уште нема забележани промени на цената за последните {days} дена.
-      </Typography>
+      <Box sx={containerSx}>
+        <Typography variant="caption" color="text.secondary">
+          Сè уште нема забележани промени на цената за последните {days} дена.
+        </Typography>
+      </Box>
     );
   }
 
   const badge = getStatusBadge(summary);
   const chartData = history.map((entry) => ({
     date: formatShortDate(entry.recordedAt),
+    fullDate: formatFullDate(entry.recordedAt),
     price: entry.price,
   }));
 
   return (
-    <Box
-      sx={{
-        px: 2,
-        py: 1.5,
-        borderTop: `1px solid ${theme.palette.divider}`,
-        backgroundColor:
-          theme.palette.mode === "dark"
-            ? "rgba(255, 255, 255, 0.02)"
-            : "rgba(0, 0, 0, 0.015)",
-      }}
-    >
+    <Box sx={containerSx}>
       <Box
         sx={{
           display: "flex",
@@ -176,6 +187,9 @@ const ProductPriceHistory = ({ productId, marketId, days = 90 }) => {
                 domain={["auto", "auto"]}
               />
               <RechartsTooltip
+                labelFormatter={(_, payload) =>
+                  payload?.[0]?.payload?.fullDate ?? ""
+                }
                 formatter={(value) => [`${value} ден.`, "Цена"]}
                 contentStyle={{
                   backgroundColor: theme.palette.background.paper,

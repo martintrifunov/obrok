@@ -353,21 +353,37 @@ export class ScraperService {
         }));
 
       const seenAt = new Date();
-      const existingPrices = this.priceHistoryRepository
-        ? await this.marketProductRepository.findPricesByMarket?.(marketDoc._id)
-        : null;
+      let existingPrices = null;
+      if (this.priceHistoryRepository) {
+        try {
+          existingPrices =
+            (await this.marketProductRepository.findPricesByMarket?.(marketDoc._id)) ?? null;
+        } catch (err) {
+          console.error(
+            `[Scraper] [${name}] Failed reading previous prices for history:`,
+            err.message,
+          );
+        }
+      }
       const previousCount = await this.marketProductRepository.countSeenInLatestScrape(
         marketDoc._id,
       );
       await this.marketProductRepository.bulkUpsert(marketProducts, { seenAt });
-      if (this.priceHistoryRepository) {
-        const deltas = marketProducts.map(({ market, product, price }) => ({
-          market,
-          product,
-          price,
-          previousPrice: existingPrices?.get(String(product)) ?? null,
-        }));
-        await this.priceHistoryRepository.recordDeltas(deltas, { recordedAt: seenAt });
+      if (this.priceHistoryRepository && existingPrices !== null) {
+        try {
+          const deltas = marketProducts.map(({ market, product, price }) => ({
+            market,
+            product,
+            price,
+            previousPrice: existingPrices.get(String(product)) ?? null,
+          }));
+          await this.priceHistoryRepository.recordDeltas(deltas, { recordedAt: seenAt });
+        } catch (err) {
+          console.error(
+            `[Scraper] [${name}] Failed recording price history deltas:`,
+            err.message,
+          );
+        }
       }
       await this.#removeStalePrices({
         name,

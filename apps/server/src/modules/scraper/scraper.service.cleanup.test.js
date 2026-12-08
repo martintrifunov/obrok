@@ -260,4 +260,36 @@ describe("ScraperService price history deltas", () => {
       { market: "m1", product: "p-P2", price: 25, previousPrice: null },
     ]);
   });
+
+  it("still completes stale-price cleanup and saves lastScrapedUpdate if price history recording fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const repos = makeRepos({ previousCount: 2 });
+    repos.marketProduct.findPricesByMarket = vi.fn().mockResolvedValue(new Map());
+    const priceHistory = {
+      recordDeltas: vi.fn().mockRejectedValue(new Error("write error")),
+    };
+
+    const sut = new ScraperService(
+      repos.chain,
+      repos.market,
+      repos.product,
+      repos.marketProduct,
+      repos.image,
+      repos.geocoder,
+      repos.orphans,
+      priceHistory,
+    );
+
+    const newUpdateDate = new Date("2026-03-01T00:00:00Z");
+    await sut.runForMarket(
+      makeScraper({
+        upToDate: false,
+        products: [{ title: "P0", price: 10, category: "Општо" }],
+        newUpdateDate,
+      }),
+    );
+
+    expect(repos.marketProduct.deleteUnseenSince).toHaveBeenCalledTimes(1);
+    expect(repos.market.save).toHaveBeenCalledTimes(1);
+  });
 });
