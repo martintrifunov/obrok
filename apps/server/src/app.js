@@ -61,6 +61,10 @@ app.use("/api/public-holidays", publicHolidayRouter);
 app.use("/api/reports", reportRouter);
 app.use("/api/analytics", analyticsRouter);
 
+app.use("/api", (_req, res) => {
+  res.status(404).json({ message: "Not found." });
+});
+
 app.use(errorHandler);
 
 export default app;

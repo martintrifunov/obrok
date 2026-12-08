@@ -54,8 +54,9 @@ export const updateProductSchema = z.object({
         price: z.number().positive("Price must be greater than 0."),
       }),
     )
+    .max(500)
     .optional(),
-  removedMarkets: z.array(zodObjectId).optional(),
+  removedMarkets: z.array(zodObjectId).max(500).optional(),
   // New hand-added prices at markets the product isn't sold at yet.
   addedPrices: z
     .array(
@@ -64,6 +65,7 @@ export const updateProductSchema = z.object({
         price: z.number().positive("Price must be greater than 0."),
       }),
     )
+    .max(500)
     .refine(
       (entries) => new Set(entries.map((e) => e.market)).size === entries.length,
       "Each market can only be added once.",
