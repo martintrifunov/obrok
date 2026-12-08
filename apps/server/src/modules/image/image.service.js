@@ -32,12 +32,19 @@ export class ImageService {
   async uploadImage(file) {
     if (!file) throw new ValidationError({ message: "Image file is required." });
 
+    const detectedMime = await this.fileService.detectMimeType(file.filename);
+    const normalizedDeclared = file.mimetype === "image/jpg" ? "image/jpeg" : file.mimetype;
+    if (!detectedMime || detectedMime !== normalizedDeclared) {
+      this.fileService.delete(file.filename);
+      throw new AppError("Uploaded file is not a valid JPEG, PNG, or WebP image.", 400);
+    }
+
     try {
       return await this.imageRepository.create({
         title: file.originalname,
         filename: file.filename,
         url: this.fileService.buildUrl(file.filename),
-        mimeType: file.mimetype,
+        mimeType: detectedMime,
         size: file.size,
       });
     } catch (err) {

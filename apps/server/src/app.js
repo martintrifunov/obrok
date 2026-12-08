@@ -35,7 +35,17 @@ app.use(express.urlencoded({ limit: "1mb", extended: false }));
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 app.use(visitorTracking);
-app.use("/uploads", express.static(path.resolve("src/uploads")));
+app.use(
+  "/uploads",
+  express.static(path.resolve("src/uploads"), {
+    dotfiles: "deny",
+    index: false,
+    setHeaders: (res) => {
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
+    },
+  }),
+);
 
 app.use("/api", authRouter);
 app.use("/api/chains", chainRouter);
