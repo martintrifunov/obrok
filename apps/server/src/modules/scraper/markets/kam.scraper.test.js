@@ -30,7 +30,7 @@ const product = (y, { title, description, price, available = "Да" }) => [
 
 const parse = async (items) => {
   extractPdfTextItems.mockReturnValue(items);
-  const { products } = await new KamScraper().fetchProducts(null, "https://kam.test/1.pdf", null);
+  const { products } = await new KamScraper().fetchProducts(null, "https://kam.com.mk/1.pdf", null);
   return products;
 };
 
@@ -99,5 +99,12 @@ describe("KamScraper pricelist parsing", () => {
     ]);
 
     expect(products.map((p) => p.title)).toEqual(["ЛЕБ БЕЛ", "ШЕЌЕР 1КГ"]);
+  });
+
+  it("refuses to fetch PDFs from unexpected hosts", async () => {
+    await expect(
+      new KamScraper().fetchProducts(null, "https://evil.example/1.pdf", null),
+    ).rejects.toThrow(/Disallowed scraper URL host/);
+    expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 });

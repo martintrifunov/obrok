@@ -1,6 +1,7 @@
 import { BaseScraper } from "./base.scraper.js";
 import { extractProductsFromTable } from "../utils/table-evaluate.js";
 import { withParsedPrices } from "../utils/parsePrice.js";
+import { resolveAllowedScraperUrl } from "../utils/validateScraperUrl.js";
 
 const INDEX_URL = "https://stokomak.proverkanaceni.mk/";
 
@@ -43,7 +44,7 @@ export class StokomakScraper extends BaseScraper {
           return {
             name: name,
             address: rawName,
-            pricelistUrl: `${baseUrl}?org=${val}&search=&perPage=100`,
+            pricelistUrl: `${baseUrl}?org=${encodeURIComponent(val)}&search=&perPage=100`,
           };
         })
         .filter(Boolean);
@@ -60,7 +61,7 @@ export class StokomakScraper extends BaseScraper {
    */
   async fetchProducts(page, storeUrl, previousUpdateString) {
     const allProducts = [];
-    let currentUrl = storeUrl;
+    let currentUrl = resolveAllowedScraperUrl(storeUrl, INDEX_URL);
     let pageUpdateString = null;
     let isFirstPage = true;
 
@@ -97,7 +98,7 @@ export class StokomakScraper extends BaseScraper {
         return nextLinks.length > 0 ? nextLinks[0].href : null;
       });
 
-      currentUrl = nextUrl;
+      currentUrl = nextUrl ? resolveAllowedScraperUrl(nextUrl, INDEX_URL) : null;
     }
 
     return {

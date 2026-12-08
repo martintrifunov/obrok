@@ -1,6 +1,7 @@
 import { BaseScraper } from "./base.scraper.js";
 import { extractProductsFromTable } from "../utils/table-evaluate.js";
 import { withParsedPrices } from "../utils/parsePrice.js";
+import { resolveAllowedScraperUrl } from "../utils/validateScraperUrl.js";
 
 const INDEX_URL = "https://pricelist.vero.com.mk/";
 
@@ -58,7 +59,7 @@ export class VeroScraper extends BaseScraper {
    */
   async fetchProducts(page, storeUrl, previousUpdateString) {
     const allProducts = [];
-    let currentUrl = storeUrl;
+    let currentUrl = resolveAllowedScraperUrl(storeUrl, INDEX_URL);
     let pageUpdateString = null;
     let isFirstPage = true;
 
@@ -105,7 +106,7 @@ export class VeroScraper extends BaseScraper {
         return link ? link.href : null;
       }, currentUrl);
 
-      currentUrl = nextUrl;
+      currentUrl = nextUrl ? resolveAllowedScraperUrl(nextUrl, INDEX_URL) : null;
     }
 
     return {

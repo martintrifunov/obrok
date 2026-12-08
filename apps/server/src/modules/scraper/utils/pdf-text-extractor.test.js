@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { deflateSync } from "zlib";
 import { extractPdfTextItems, parseToUnicodeCMap } from "./pdf-text-extractor.js";
 
 describe("extractPdfTextItems", () => {
@@ -10,6 +11,16 @@ describe("extractPdfTextItems", () => {
   it("returns empty array for non-PDF buffer", () => {
     const result = extractPdfTextItems(Buffer.from("not a pdf file"));
     expect(result).toEqual([]);
+  });
+
+  it("ignores oversized FlateDecode streams (decompression bomb)", () => {
+    const huge = deflateSync(Buffer.alloc(11 * 1024 * 1024, 0x41));
+    const fakePdf = Buffer.concat([
+      Buffer.from("1 0 obj << /Filter /FlateDecode >>\nstream\n"),
+      huge,
+      Buffer.from("\nendstream\nendobj"),
+    ]);
+    expect(extractPdfTextItems(fakePdf)).toEqual([]);
   });
 
   it("returns empty array for buffer with no FlateDecode streams", () => {

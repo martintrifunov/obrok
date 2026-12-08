@@ -1,6 +1,7 @@
 import { BaseScraper } from "./base.scraper.js";
 import { extractProductsFromTable } from "../utils/table-evaluate.js";
 import { withParsedPrices } from "../utils/parsePrice.js";
+import { resolveAllowedScraperUrl } from "../utils/validateScraperUrl.js";
 
 const INDEX_URL = "https://ramstore.com.mk/marketi/";
 const NAV_TIMEOUT_MS = Number.parseInt(
@@ -81,7 +82,21 @@ export class RamstoreScraper extends BaseScraper {
         .filter((e) => e && e.name !== "UNKNOWN");
     });
 
-    return BaseScraper.deduplicateByName(entries);
+    const validated = [];
+    for (const entry of entries) {
+      try {
+        validated.push({
+          ...entry,
+          pricelistUrl: resolveAllowedScraperUrl(entry.pricelistUrl, INDEX_URL, {
+            allowSubdomains: true,
+          }),
+        });
+      } catch (err) {
+        console.warn(`[RamstoreScraper] Skipping store "${entry.name}": ${err.message}`);
+      }
+    }
+
+    return BaseScraper.deduplicateByName(validated);
   }
 
   /**
@@ -91,18 +106,21 @@ export class RamstoreScraper extends BaseScraper {
    * @returns {Promise<import('./base.scraper.js').FetchProductsResult>}
    */
   async fetchProducts(page, storeUrl, previousUpdateString) {
+    const safeUrl = resolveAllowedScraperUrl(storeUrl, INDEX_URL, {
+      allowSubdomains: true,
+    });
     const allProducts = [];
 
     try {
-      await page.goto(storeUrl, {
+      await page.goto(safeUrl, {
         waitUntil: "domcontentloaded",
         timeout: NAV_TIMEOUT_MS,
       });
     } catch (err) {
       console.warn(
-        `[RamstoreScraper] Slow navigation for ${storeUrl}, retrying with domcontentloaded: ${err.message}`,
+        `[RamstoreScraper] Slow navigation for ${safeUrl}, retrying with domcontentloaded: ${err.message}`,
       );
-      await page.goto(storeUrl, {
+      await page.goto(safeUrl, {
         waitUntil: "domcontentloaded",
         timeout: NAV_TIMEOUT_MS,
       });
@@ -172,9 +190,8 @@ export class RamstoreScraper extends BaseScraper {
       const asText = (value) => {
         if (value === null || value === undefined) return "";
         if (typeof value === "string") {
-          const div = document.createElement("div");
-          div.innerHTML = value;
-          return (div.textContent || "").trim();
+          const doc = new DOMParser().parseFromString(value, "text/html");
+          return (doc.body.textContent || "").trim();
         }
         return String(value).trim();
       };

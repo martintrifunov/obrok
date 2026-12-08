@@ -8,9 +8,13 @@
  */
 import { inflateSync } from "zlib";
 
+const MAX_INFLATED_STREAM_BYTES = 10 * 1024 * 1024;
+const MAX_TOTAL_INFLATED_BYTES = 50 * 1024 * 1024;
+
 const tryInflate = (buf) => {
-  try { return inflateSync(buf); } catch { /* try next */ }
-  try { return inflateSync(buf.slice(2)); } catch { /* try next */ }
+  const opts = { maxOutputLength: MAX_INFLATED_STREAM_BYTES };
+  try { return inflateSync(buf, opts); } catch { /* try next */ }
+  try { return inflateSync(buf.slice(2), opts); } catch { /* try next */ }
   return null;
 };
 
@@ -431,9 +435,10 @@ export const extractPdfTextItems = (pdfBuffer) => {
 
   // Step 1: decompress all FlateDecode streams
   const decompressedStreams = [];
+  let totalInflatedBytes = 0;
   let pos = 0;
 
-  while (pos < pdf.length) {
+  while (pos < pdf.length && totalInflatedBytes < MAX_TOTAL_INFLATED_BYTES) {
     const streamKeyword = pdf.indexOf(Buffer.from("stream"), pos);
     if (streamKeyword === -1) break;
 
@@ -461,7 +466,10 @@ export const extractPdfTextItems = (pdfBuffer) => {
         raw = raw.slice(0, -1);
       }
       const decoded = tryInflate(raw);
-      if (decoded) decompressedStreams.push(decoded.toString("latin1"));
+      if (decoded && totalInflatedBytes + decoded.length <= MAX_TOTAL_INFLATED_BYTES) {
+        totalInflatedBytes += decoded.length;
+        decompressedStreams.push(decoded.toString("latin1"));
+      }
     }
 
     pos = endStream + 9;
