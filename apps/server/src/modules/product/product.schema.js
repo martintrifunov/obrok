@@ -4,8 +4,8 @@ import { zodObjectId } from "../../shared/schemas/zodObjectId.js";
 import { paginationSchema } from "../../shared/schemas/paginationSchema.js";
 
 export const productQuerySchema = paginationSchema.extend({
-  title: z.string().optional(),
-  category: z.string().optional(),
+  title: z.string().max(200).optional(),
+  category: z.string().max(200).optional(),
   marketId: zodObjectId.optional(),
   minPrice: z.coerce.number().positive().optional(),
   maxPrice: z.coerce.number().positive().optional(),

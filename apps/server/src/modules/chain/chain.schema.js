@@ -4,7 +4,7 @@ import { zodObjectId } from "../../shared/schemas/zodObjectId.js";
 import { paginationWithAllSchema } from "../../shared/schemas/paginationSchema.js";
 
 export const chainQuerySchema = paginationWithAllSchema.extend({
-  name: z.string().optional(),
+  name: z.string().max(200).optional(),
 });
 
 export const createChainSchema = z.object({

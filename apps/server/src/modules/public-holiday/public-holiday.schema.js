@@ -4,7 +4,7 @@ import { zodObjectId } from "../../shared/schemas/zodObjectId.js";
 import { paginationSchema } from "../../shared/schemas/paginationSchema.js";
 
 export const publicHolidayQuerySchema = paginationSchema.extend({
-  name: z.string().optional(),
+  name: z.string().max(200).optional(),
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional(),
 });

@@ -4,7 +4,7 @@ import { zodObjectId } from "../../shared/schemas/zodObjectId.js";
 import { paginationWithAllSchema } from "../../shared/schemas/paginationSchema.js";
 
 export const marketQuerySchema = paginationWithAllSchema.extend({
-  name: z.string().optional(),
+  name: z.string().max(200).optional(),
   chainId: zodObjectId.optional(),
 });
 
