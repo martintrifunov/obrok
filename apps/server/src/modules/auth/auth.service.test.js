@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { AuthService } from "./auth.service.js";
+import { hashRefreshToken } from "./token.service.js";
 import { UnauthorizedError } from "../../shared/errors/UnauthorizedError.js";
 import bcrypt from "bcrypt";
 
@@ -67,11 +68,12 @@ describe("AuthService", () => {
       expect(mockAuthRepository.save).toHaveBeenCalled();
     });
 
-    it("filters out existing refresh token on reuse", async () => {
+    it("filters out existing refresh token on reuse and stores only hashes", async () => {
+      const oldHash = hashRefreshToken("old-token");
       const user = {
         username: "maco",
         password: "hashed",
-        refreshToken: ["old-token"],
+        refreshToken: [oldHash],
       };
       mockAuthRepository.findByUsername.mockResolvedValue(user);
       mockAuthRepository.findByRefreshToken.mockResolvedValue(user);
@@ -79,7 +81,9 @@ describe("AuthService", () => {
       mockAuthRepository.save.mockResolvedValue(null);
       const sut = makeSut();
       await sut.login("maco", "123", "old-token");
-      expect(user.refreshToken).not.toContain("old-token");
+      expect(user.refreshToken).not.toContain(oldHash);
+      expect(user.refreshToken).not.toContain("refresh-token");
+      expect(user.refreshToken).toContain(hashRefreshToken("refresh-token"));
     });
 
     it("caps stored refresh tokens to prevent unbounded session growth", async () => {
@@ -94,7 +98,7 @@ describe("AuthService", () => {
       const sut = makeSut();
       await sut.login("maco", "123", null);
       expect(user.refreshToken).toHaveLength(20);
-      expect(user.refreshToken.at(-1)).toBe("refresh-token");
+      expect(user.refreshToken.at(-1)).toBe(hashRefreshToken("refresh-token"));
     });
   });
 
@@ -112,13 +116,14 @@ describe("AuthService", () => {
       expect(mockAuthRepository.save).not.toHaveBeenCalled();
     });
 
-    it("removes refresh token from user and saves", async () => {
-      const user = { refreshToken: ["token-abc"] };
+    it("removes hashed refresh token from user and saves", async () => {
+      const tokenHash = hashRefreshToken("token-abc");
+      const user = { refreshToken: [tokenHash] };
       mockAuthRepository.findByRefreshToken.mockResolvedValue(user);
       mockAuthRepository.save.mockResolvedValue(null);
       const sut = makeSut();
       await sut.logout("token-abc");
-      expect(user.refreshToken).not.toContain("token-abc");
+      expect(user.refreshToken).not.toContain(tokenHash);
       expect(mockAuthRepository.save).toHaveBeenCalledWith(user);
     });
   });
@@ -134,7 +139,7 @@ describe("AuthService", () => {
       mockTokenService.verifyRefreshToken.mockResolvedValue({
         username: "maco",
       });
-      const hackedUser = { _id: "u1", refreshToken: ["token-abc"] };
+      const hackedUser = { _id: "u1", refreshToken: [hashRefreshToken("token-abc")] };
       mockAuthRepository.findByUsername.mockResolvedValue(hackedUser);
       mockAuthRepository.clearRefreshTokens.mockResolvedValue(null);
       const sut = makeSut();
@@ -142,8 +147,10 @@ describe("AuthService", () => {
       expect(mockAuthRepository.clearRefreshTokens).toHaveBeenCalledWith("u1");
     });
 
-    it("returns new tokens on valid refresh", async () => {
-      const user = { _id: "u1", username: "maco", refreshToken: ["token-abc"] };
+    it("returns new tokens on valid refresh and rotates hashed values", async () => {
+      const oldHash = hashRefreshToken("token-abc");
+      const newHash = hashRefreshToken("refresh-token");
+      const user = { _id: "u1", username: "maco", refreshToken: [oldHash] };
       mockAuthRepository.findByRefreshToken.mockResolvedValue(user);
       mockTokenService.verifyRefreshToken.mockResolvedValue({
         username: "maco",
@@ -157,13 +164,15 @@ describe("AuthService", () => {
       });
       expect(mockAuthRepository.rotateRefreshToken).toHaveBeenCalledWith(
         "u1",
-        "token-abc",
-        "refresh-token",
+        oldHash,
+        newHash,
       );
     });
 
     describe("concurrent refresh of the same token", () => {
-      const user = { _id: "u1", username: "maco", role: "admin", refreshToken: ["token-abc"] };
+      const oldHash = hashRefreshToken("token-abc");
+      const newHash = hashRefreshToken("refresh-token");
+      const user = { _id: "u1", username: "maco", role: "admin", refreshToken: [oldHash] };
 
       const rotateOnce = async (sut) => {
         mockAuthRepository.findByRefreshToken.mockResolvedValueOnce(user);
@@ -176,9 +185,9 @@ describe("AuthService", () => {
         const sut = makeSut();
         await rotateOnce(sut);
 
-        // The old token is gone from the DB; its successor is present.
-        mockAuthRepository.findByRefreshToken.mockImplementation(async (token) =>
-          token === "refresh-token" ? user : null,
+        // The old token is gone from the DB; its successor hash is present.
+        mockAuthRepository.findByRefreshToken.mockImplementation(async (tokenHash) =>
+          tokenHash === newHash ? user : null,
         );
         const result = await sut.refresh("token-abc");
 
@@ -193,8 +202,8 @@ describe("AuthService", () => {
         const sut = makeSut();
         await rotateOnce(sut);
 
-        mockAuthRepository.findByRefreshToken.mockImplementation(async (token) =>
-          token === "token-abc" || token === "refresh-token" ? user : null,
+        mockAuthRepository.findByRefreshToken.mockImplementation(async (tokenHash) =>
+          tokenHash === oldHash || tokenHash === newHash ? user : null,
         );
         mockAuthRepository.rotateRefreshToken.mockResolvedValueOnce(null);
         const result = await sut.refresh("token-abc");

@@ -3,6 +3,15 @@ import jwt from "jsonwebtoken";
 
 const JWT_ALGORITHM = "HS256";
 
+/**
+ * Hashes a refresh token with SHA-256 before storing or querying in MongoDB
+ * so a database dump cannot be used to mint new access tokens.
+ * @param {string} token
+ * @returns {string}
+ */
+export const hashRefreshToken = (token) =>
+  crypto.createHash("sha256").update(token).digest("hex");
+
 export class TokenService {
   generateAccessToken(username, role) {
     return jwt.sign(

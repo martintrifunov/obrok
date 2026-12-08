@@ -103,5 +103,5 @@ sequenceDiagram
 ## Risks and Trade-offs
 
 - The grace-window map is in memory. It is lost on restart and assumes a single API process.
-- Refresh tokens are stored in plain text in `User.refreshToken` and the array is never pruned of expired entries except on use, logout or reuse.
+- Refresh tokens are stored as SHA-256 hashes in `User.refreshToken` (capped at 20 active sessions per user), so a database dump cannot be used to mint new access tokens.
 - There is no user registration or password change endpoint. The admin password changes only through the database; changing `ADMIN_PASSWORD` does not update an existing user.
