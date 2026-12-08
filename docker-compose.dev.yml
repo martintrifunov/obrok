@@ -74,7 +74,7 @@ services:
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
       MONGO_INITDB_DATABASE: obrok
     ports:
-      - "6969:27017"
+      - "127.0.0.1:6969:27017"
     volumes:
       - obrok_db:/data/db
     healthcheck:

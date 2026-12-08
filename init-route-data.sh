@@ -1,13 +1,16 @@
 #!/bin/bash
-set -e # Stop at the first failing step instead of processing stale data
+set -euo pipefail # Stop at the first failing step instead of processing stale data
 
 map_dir="./data/map"
 pbf="macedonia-latest.osm.pbf"
+tmp_pbf="$map_dir/$pbf.tmp"
 mkdir -p "$map_dir"
 
-# -O overwrites the previous download; -P would save a refresh as "$pbf.1"
-# and the steps below would keep processing the old file.
-wget -O "$map_dir/$pbf" "https://download.geofabrik.de/europe/$pbf"
+trap 'rm -f "$tmp_pbf"' EXIT
+
+# Download to a temp file first so an interrupted download never truncates existing data.
+wget -O "$tmp_pbf" "https://download.geofabrik.de/europe/$pbf"
+mv -f "$tmp_pbf" "$map_dir/$pbf"
 
 # Preprocess the data
 docker run -t -v "$(pwd)/data/map:/data" osrm/osrm-backend osrm-extract -p /opt/car.lua "/data/$pbf"

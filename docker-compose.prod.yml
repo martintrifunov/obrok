@@ -14,10 +14,12 @@ services:
         VITE_DEFAULT_VISIBLE_CHAINS: ${VITE_DEFAULT_VISIBLE_CHAINS:-Vero,Ramstore}
         VITE_RELEASE_VERSION: ${OBROK_TAG:-local}
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     volumes:
-      - ./apps/nginx/nginx.conf:/etc/nginx/nginx.conf
-      - ./data/certbot/conf:/etc/letsencrypt
-      - ./data/certbot/www:/var/www/certbot
+      - ./apps/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./data/certbot/conf:/etc/letsencrypt:ro
+      - ./data/certbot/www:/var/www/certbot:ro
     environment:
       NODE_ENV: production
     ports:
@@ -34,6 +36,8 @@ services:
     container_name: obrok_certbot
     image: certbot/certbot
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     volumes:
       - ./data/certbot/conf:/etc/letsencrypt
       - ./data/certbot/www:/var/www/certbot
@@ -45,8 +49,10 @@ services:
     container_name: obrok_osrm
     image: osrm/osrm-backend
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
     volumes:
-      - ./data/map:/data
+      - ./data/map:/data:ro
     command: osrm-routed --algorithm mld --port 5001 /data/macedonia-latest.osrm
     networks:
       - obrok_prod_net
@@ -58,6 +64,8 @@ services:
       context: ./apps/server
       dockerfile: Dockerfile.prod
     restart: always
+    security_opt:
+      - no-new-privileges:true
     # Forwards SIGTERM to node (not PID 1) so graceful shutdown runs on deploys.
     init: true
     env_file:
@@ -77,6 +85,8 @@ services:
     container_name: obrok_db
     image: mongo:8.0
     restart: always
+    security_opt:
+      - no-new-privileges:true
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
