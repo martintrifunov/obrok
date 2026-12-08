@@ -113,4 +113,16 @@ describe("VectorIndex", () => {
     await index.refreshIfStale();
     expect(load).toHaveBeenCalledTimes(1);
   });
+
+  it("deduplicates repeated productIds in scoped searches", async () => {
+    const index = makeIndex(makeRepo(), { workerCount: 0 });
+    await index.load();
+
+    const hits = await index.search([1, 0, 0], {
+      k: 5,
+      productIds: ["milk", "milk", "cheese"],
+    });
+
+    expect(hits.map((h) => h.productId)).toEqual(["milk", "cheese"]);
+  });
 });

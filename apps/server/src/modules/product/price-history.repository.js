@@ -2,6 +2,8 @@ import { PriceHistoryModel } from "./price-history.model.js";
 
 const round1 = (n) => Math.round(n * 10) / 10;
 
+const MAX_HISTORY_ENTRIES = 500;
+
 export class PriceHistoryRepository {
   /**
    * Inserts delta-only price observations (entries whose price changed or
@@ -13,6 +15,7 @@ export class PriceHistoryRepository {
   async recordDeltas(entries, { recordedAt = new Date() } = {}) {
     const docs = [];
     for (const { market, product, price, previousPrice = null } of entries) {
+      if (!Number.isFinite(price) || price <= 0) continue;
       if (previousPrice !== null && previousPrice === price) continue;
       const change = previousPrice !== null ? round1(price - previousPrice) : 0;
       const changePercent =
@@ -48,8 +51,9 @@ export class PriceHistoryRepository {
     };
     if (marketId) query.market = marketId;
 
-    return PriceHistoryModel.find(query)
-      .sort({ recordedAt: 1 })
+    const docs = await PriceHistoryModel.find(query)
+      .sort({ recordedAt: -1 })
+      .limit(MAX_HISTORY_ENTRIES)
       .populate({
         path: "market",
         select: "name chain",
@@ -57,6 +61,7 @@ export class PriceHistoryRepository {
       })
       .lean()
       .exec();
+    return docs.reverse();
   }
 
   async deleteByProduct(productId) {

@@ -1,4 +1,4 @@
-# Releases build the nginx and api images in GitHub Actions and push them to GHCR;
+# Releases build the nginx, api, and scraper images in GitHub Actions and push them to GHCR;
 # the VPS pulls the tag named by OBROK_TAG in .env. The build sections are a manual
 # fallback (for nginx, build the docs first: apps/docs, npm run docs:build).
 services:
@@ -110,8 +110,6 @@ services:
       - .env
     environment:
       NODE_ENV: production
-    volumes:
-      - ./apps/server/src/uploads:/app/src/uploads
     depends_on:
       db:
         condition: service_healthy

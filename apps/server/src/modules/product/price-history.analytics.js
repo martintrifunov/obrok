@@ -11,12 +11,19 @@ const median = (values) => {
     : round1((sorted[mid - 1] + sorted[mid]) / 2);
 };
 
+const getMarketKey = (entry) => {
+  const m = entry?.market;
+  if (!m) return null;
+  if (typeof m === "object" && "_id" in m && m._id != null) return String(m._id);
+  return String(m);
+};
+
 /**
  * Summarizes a chronological series of price-history entries for one product
  * (optionally filtered to one market) and classifies recent price moves into
  * real discounts, fake discounts (raised shortly before a drop), or increases.
  *
- * @param {Array<{ price: number, previousPrice?: number | null, recordedAt: Date | string }>} entries
+ * @param {Array<{ price: number, previousPrice?: number | null, recordedAt: Date | string, market?: unknown }>} entries
  */
 export const summarizePriceHistory = (entries) => {
   if (!entries.length) {
@@ -40,9 +47,17 @@ export const summarizePriceHistory = (entries) => {
   const maxPrice = Math.max(...prices);
   const medianPrice = median(prices);
 
+  // Never compare prices across two different markets when classifying discounts.
+  const latestMarketKey = getMarketKey(latest);
+  const marketSeries = latestMarketKey
+    ? entries.filter((e) => getMarketKey(e) === latestMarketKey)
+    : entries;
+
   const previousPrice =
     latest.previousPrice ??
-    (entries.length >= 2 ? entries[entries.length - 2].price : null);
+    (marketSeries.length >= 2
+      ? marketSeries[marketSeries.length - 2].price
+      : null);
   const lastChange =
     previousPrice != null ? round1(currentPrice - previousPrice) : 0;
   const lastChangePercent =
@@ -55,8 +70,10 @@ export const summarizePriceHistory = (entries) => {
     // Check whether the previous price was itself an artificial markup within 14 days
     // above an earlier lower baseline (classic pre-discount inflation).
     const latestTime = new Date(latest.recordedAt).getTime();
-    const prior = entries.length >= 2 ? entries[entries.length - 2] : null;
-    const priorBaseline = entries.length >= 3 ? entries[entries.length - 3] : null;
+    const prior =
+      marketSeries.length >= 2 ? marketSeries[marketSeries.length - 2] : null;
+    const priorBaseline =
+      marketSeries.length >= 3 ? marketSeries[marketSeries.length - 3] : null;
     const priorRaisedRecently =
       prior &&
       priorBaseline &&

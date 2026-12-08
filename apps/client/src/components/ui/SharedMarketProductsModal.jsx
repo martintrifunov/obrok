@@ -65,6 +65,7 @@ const SharedMarketProductsModal = ({
   const handleAiModeToggle = () => {
     setAiMode((prev) => !prev);
     setPage(1);
+    setExpandedHistoryId(null);
   };
 
   useEffect(() => {
@@ -72,6 +73,7 @@ const SharedMarketProductsModal = ({
       setDebouncedTitle(titleInput);
       setDebouncedCategory(categoryInput);
       setPage(1);
+      setExpandedHistoryId(null);
     }, 500);
     return () => clearTimeout(timer);
   }, [titleInput, categoryInput]);
@@ -370,7 +372,7 @@ const SharedMarketProductsModal = ({
 
                 return (
                   <Card
-                    key={item._id}
+                    key={item._id ?? productId}
                     sx={{
                       display: "flex",
                       flexDirection: "column",
@@ -556,7 +558,10 @@ const SharedMarketProductsModal = ({
             <Pagination
               count={pagination.totalPages}
               page={page}
-              onChange={(e, val) => setPage(val)}
+              onChange={(e, val) => {
+                setPage(val);
+                setExpandedHistoryId(null);
+              }}
               color="primary"
               shape="rounded"
               size={isMobile ? "small" : "medium"}

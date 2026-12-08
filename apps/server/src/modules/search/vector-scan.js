@@ -39,6 +39,7 @@ export const scanVectors = ({
   const best = [];
   for (let j = 0; j < n; j++) {
     const row = rows ? rows[j] : j;
+    if (row < 0 || row >= rowCount) continue;
     const offset = row * dims;
     let dot = 0;
     for (let i = 0; i < dims; i++) dot += query[i] * vectors[offset + i];

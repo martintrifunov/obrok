@@ -59,4 +59,17 @@ describe("summarizePriceHistory", () => {
     expect(summary.discountStatus).toBe("price-increase");
     expect(summary.lastChangePercent).toBe(15);
   });
+
+  it("does not mix prices from different markets when classifying discounts", () => {
+    // Market A stayed at 100 -> 99 (-1%, stable), while Market B had a 130 entry in between.
+    const summary = summarizePriceHistory([
+      { market: { _id: "mA" }, price: 100, previousPrice: null, recordedAt: at(10) },
+      { market: { _id: "mB" }, price: 130, previousPrice: null, recordedAt: at(5) },
+      { market: { _id: "mA" }, price: 99, previousPrice: null, recordedAt: at(1) },
+    ]);
+
+    expect(summary.discountStatus).toBe("stable");
+    expect(summary.previousPrice).toBe(100);
+    expect(summary.lastChange).toBe(-1);
+  });
 });

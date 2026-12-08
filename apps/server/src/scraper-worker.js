@@ -1,7 +1,6 @@
 import "dotenv/config";
 import mongoose from "mongoose";
 import { startScraperCron } from "./modules/scraper/scraper.cron.js";
-import { seedChainImages } from "./infrastructure/database/seed-chain-images.js";
 import { seedFeatureFlags } from "./infrastructure/database/seed-feature-flags.js";
 import {
   scraperService,
@@ -43,7 +42,8 @@ const start = async () => {
   await mongoose.connect(process.env.DATABASE_URI);
   console.log("[ScraperWorker] Connected to MongoDB");
 
-  await seedChainImages();
+  // Chain image seeding stays in the API container (which owns /uploads);
+  // feature flag seeding is an atomic upsert safe for concurrent startup.
   await seedFeatureFlags();
   await scraperService.backfillLegacyPriceRows();
   await scraperService.sweepOrphanProducts();

@@ -52,6 +52,7 @@ export class VectorIndex {
     this.pool = [];
     this.nextRequestId = 1;
     this.refreshTimer = null;
+    this.closed = false;
   }
 
   isReady() {
@@ -117,7 +118,7 @@ export class VectorIndex {
     this.ids = ids;
     this.rowById = new Map(ids.map((id, i) => [id, i]));
     this.version = version;
-    this.#syncWorkers();
+    if (!this.closed) this.#syncWorkers();
     this.logger.log(
       `[VectorIndex] Loaded ${row} embeddings (${dims} dims, ` +
         `${Math.round(this.vectors.byteLength / 1e6)} MB, ${this.workerCount} workers) in ${Date.now() - started}ms.`,
@@ -165,11 +166,15 @@ export class VectorIndex {
     const pending = new Map();
     const slot = { worker, pending };
 
-    worker.on("message", ({ id, hits }) => {
+    worker.on("message", ({ id, hits, error }) => {
       const deferred = pending.get(id);
       if (!deferred) return;
       pending.delete(id);
-      deferred.resolve(hits);
+      if (error) {
+        deferred.reject(new Error(error));
+      } else {
+        deferred.resolve(hits);
+      }
     });
 
     const failAll = (err) => {
@@ -186,7 +191,7 @@ export class VectorIndex {
     });
 
     worker.on("exit", (code) => {
-      if (code !== 0) failAll(new Error(`Vector worker exited with code ${code}`));
+      failAll(new Error(`Vector worker exited with code ${code}`));
     });
 
     worker.postMessage(this.#indexPayload());
@@ -222,17 +227,21 @@ export class VectorIndex {
     /** @type {Int32Array | null} */
     let rows = null;
     if (productIds) {
+      const seen = new Set();
       const matched = [];
       for (const id of productIds) {
         const r = this.rowById.get(String(id));
-        if (r !== undefined) matched.push(r);
+        if (r !== undefined && !seen.has(r)) {
+          seen.add(r);
+          matched.push(r);
+        }
       }
       if (!matched.length) return [];
       rows = Int32Array.from(matched);
     }
 
     const n = rows ? rows.length : this.rowCount;
-    if (this.workerCount === 0 || n <= this.inlineThreshold) {
+    if (this.closed || this.workerCount === 0 || n <= this.inlineThreshold) {
       const hits = scanVectors({
         query,
         vectors: this.vectors,
@@ -256,11 +265,17 @@ export class VectorIndex {
   }
 
   async close() {
+    this.closed = true;
     if (this.refreshTimer) {
       clearInterval(this.refreshTimer);
       this.refreshTimer = null;
     }
     const slots = this.pool.splice(0);
+    const closeErr = new Error("VectorIndex closed");
+    for (const slot of slots) {
+      for (const deferred of slot.pending.values()) deferred.reject(closeErr);
+      slot.pending.clear();
+    }
     await Promise.all(slots.map((slot) => slot.worker.terminate()));
   }
 }

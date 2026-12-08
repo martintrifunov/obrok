@@ -46,12 +46,14 @@ describe("PriceHistoryRepository", () => {
     ]);
   });
 
-  it("does not hit MongoDB when every entry is unchanged", async () => {
+  it("does not hit MongoDB when every entry is unchanged or invalid", async () => {
     const insertMany = vi.spyOn(PriceHistoryModel, "insertMany").mockResolvedValue([]);
     const repo = new PriceHistoryRepository();
 
     const result = await repo.recordDeltas([
       { market: "m1", product: "p1", price: 50, previousPrice: 50 },
+      { market: "m1", product: "p2", price: 0, previousPrice: null },
+      { market: "m1", product: "p3", price: Number.NaN, previousPrice: null },
     ]);
 
     expect(result).toEqual({ insertedCount: 0 });

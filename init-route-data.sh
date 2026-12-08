@@ -6,7 +6,7 @@ pbf="macedonia-latest.osm.pbf"
 tmp_pbf="$map_dir/$pbf.tmp"
 mkdir -p "$map_dir"
 
-trap 'rm -f "$tmp_pbf"' EXIT
+trap 'rm -f "$tmp_pbf" "$map_dir/car/$pbf" "$map_dir/foot/$pbf"' EXIT
 
 # Download to a temp file first so an interrupted download never truncates existing data.
 wget -O "$tmp_pbf" "https://download.geofabrik.de/europe/$pbf"

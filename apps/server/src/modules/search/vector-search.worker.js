@@ -18,15 +18,22 @@ parentPort?.on("message", (msg) => {
   }
 
   if (msg.type === "search") {
-    const hits = scanVectors({
-      query: msg.query,
-      vectors,
-      scales,
-      dims,
-      rowCount,
-      k: msg.k,
-      rows: msg.rows,
-    });
-    parentPort?.postMessage({ id: msg.id, hits });
+    try {
+      const hits = scanVectors({
+        query: msg.query,
+        vectors,
+        scales,
+        dims,
+        rowCount,
+        k: msg.k,
+        rows: msg.rows,
+      });
+      parentPort?.postMessage({ id: msg.id, hits });
+    } catch (err) {
+      parentPort?.postMessage({
+        id: msg.id,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
   }
 });

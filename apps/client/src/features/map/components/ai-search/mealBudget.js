@@ -66,7 +66,11 @@ export const applyOwnedIngredients = ({
       if (a.complete !== b.complete) return a.complete ? -1 : 1;
       if (a.withinBudget !== b.withinBudget) return a.withinBudget ? -1 : 1;
       if (a.matchCount !== b.matchCount) return b.matchCount - a.matchCount;
-      if (a.distance !== null && b.distance !== null && a.distance !== b.distance) {
+      if (
+        Number.isFinite(a.distance) &&
+        Number.isFinite(b.distance) &&
+        a.distance !== b.distance
+      ) {
         return a.distance - b.distance;
       }
       return a.totalPrice - b.totalPrice;
