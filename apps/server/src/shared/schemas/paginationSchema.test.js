@@ -19,6 +19,11 @@ describe("paginationSchema", () => {
   it("accepts limit=100", () => {
     expect(paginationSchema.parse({ limit: "100" }).limit).toBe(100);
   });
+
+  it("rejects excessive page numbers", () => {
+    expect(paginationSchema.safeParse({ page: "10001" }).success).toBe(false);
+    expect(paginationSchema.parse({ page: "10000" }).page).toBe(10000);
+  });
 });
 
 describe("paginationWithAllSchema", () => {

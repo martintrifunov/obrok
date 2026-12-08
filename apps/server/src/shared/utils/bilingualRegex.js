@@ -172,11 +172,14 @@ export const buildBilingualRegex = (text) => {
   return [widen(latin, LATIN_AMBIGUOUS), widen(cyrillic, CYRILLIC_AMBIGUOUS)].join("|");
 };
 
+const MAX_SEARCH_TOKENS = 12;
+
 export const buildBilingualTokenRegexes = (text) => {
   if (!text) return [];
   return text
     .split(/\s+/)
     .filter(Boolean)
+    .slice(0, MAX_SEARCH_TOKENS)
     .map((token) => buildBilingualRegex(token))
     .filter(Boolean);
 };
@@ -195,7 +198,7 @@ const stem = (token) => {
  * @returns {(title: string) => boolean}
  */
 export const buildWordStartMatcher = (text) => {
-  const tokens = (text || "").split(/\s+/).filter(Boolean);
+  const tokens = (text || "").split(/\s+/).filter(Boolean).slice(0, MAX_SEARCH_TOKENS);
   if (!tokens.length) return () => false;
 
   const patterns = tokens.map(
