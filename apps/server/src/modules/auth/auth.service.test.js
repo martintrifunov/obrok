@@ -26,12 +26,14 @@ beforeEach(() => vi.clearAllMocks());
 
 describe("AuthService", () => {
   describe("login", () => {
-    it("throws UnauthorizedError if user not found", async () => {
+    it("throws UnauthorizedError if user not found after constant-time password check", async () => {
       mockAuthRepository.findByUsername.mockResolvedValue(null);
+      bcrypt.compare.mockResolvedValue(false);
       const sut = makeSut();
       await expect(sut.login("maco", "123", null)).rejects.toThrow(
         UnauthorizedError,
       );
+      expect(bcrypt.compare).toHaveBeenCalledTimes(1);
     });
 
     it("throws UnauthorizedError if password does not match", async () => {
@@ -78,6 +80,21 @@ describe("AuthService", () => {
       const sut = makeSut();
       await sut.login("maco", "123", "old-token");
       expect(user.refreshToken).not.toContain("old-token");
+    });
+
+    it("caps stored refresh tokens to prevent unbounded session growth", async () => {
+      const user = {
+        username: "maco",
+        password: "hashed",
+        refreshToken: Array.from({ length: 25 }, (_, i) => `t-${i}`),
+      };
+      mockAuthRepository.findByUsername.mockResolvedValue(user);
+      bcrypt.compare.mockResolvedValue(true);
+      mockAuthRepository.save.mockResolvedValue(null);
+      const sut = makeSut();
+      await sut.login("maco", "123", null);
+      expect(user.refreshToken).toHaveLength(20);
+      expect(user.refreshToken.at(-1)).toBe("refresh-token");
     });
   });
 

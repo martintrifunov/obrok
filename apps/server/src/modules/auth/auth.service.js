@@ -6,6 +6,11 @@ import { UnauthorizedError } from "../../shared/errors/UnauthorizedError.js";
 // stays redeemable for its successor briefly. In-memory is fine: the API runs
 // as a single process.
 const ROTATION_GRACE_MS = 15_000;
+const MAX_ACTIVE_SESSIONS = 20;
+// Cost-10 bcrypt hash used when a username doesn't exist so login latency
+// doesn't reveal whether an account is registered.
+const DUMMY_PASSWORD_HASH =
+  "$2b$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
 
 export class AuthService {
   constructor(authRepository, tokenService, { now = () => Date.now() } = {}) {
@@ -41,10 +46,11 @@ export class AuthService {
 
   async login(username, password, existingRefreshToken) {
     const user = await this.authRepository.findByUsername(username);
-    if (!user) throw new UnauthorizedError();
-
-    const match = await bcrypt.compare(password, user.password);
-    if (!match) throw new UnauthorizedError();
+    const match = await bcrypt.compare(
+      password,
+      user ? user.password : DUMMY_PASSWORD_HASH,
+    );
+    if (!user || !match) throw new UnauthorizedError();
 
     // Build new refresh token array — drop the old cookie token if present
     let refreshTokenArray = !existingRefreshToken
@@ -64,7 +70,9 @@ export class AuthService {
       user.username,
     );
 
-    user.refreshToken = [...refreshTokenArray, newRefreshToken];
+    user.refreshToken = [...refreshTokenArray, newRefreshToken].slice(
+      -MAX_ACTIVE_SESSIONS,
+    );
     await this.authRepository.save(user);
 
     return { accessToken, newRefreshToken };

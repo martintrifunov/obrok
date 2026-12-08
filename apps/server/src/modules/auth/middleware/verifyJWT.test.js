@@ -38,6 +38,20 @@ describe("verifyJWT", () => {
     expect(res.sendStatus).toHaveBeenCalledWith(401);
     expect(next).not.toHaveBeenCalled();
   });
+
+  it("rejects tokens signed with non-HS256 algorithms", () => {
+    const token = jwt.sign({ UserInfo: { username: "admin", role: "admin" } }, SECRET, {
+      algorithm: "HS384",
+    });
+    const req = { headers: { authorization: `Bearer ${token}` } };
+    const res = makeRes();
+    const next = vi.fn();
+
+    verifyJWT(req, res, next);
+
+    expect(res.sendStatus).toHaveBeenCalledWith(401);
+    expect(next).not.toHaveBeenCalled();
+  });
 });
 
 describe("optionalVerifyJWT", () => {

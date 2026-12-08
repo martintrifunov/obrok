@@ -46,7 +46,7 @@ let refreshPromise = null;
 
 async function refreshAccessToken() {
   if (refreshPromise) return refreshPromise;
-  refreshPromise = fetchPublic("/refresh")
+  refreshPromise = fetchPublic("/refresh", { method: "POST" })
     .then((data) => {
       const { setAuth } = useAuthStore.getState();
       setAuth((prev) => ({ ...prev, accessToken: data.accessToken }));

@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { authController } from "../../container.js";
-import { loginLimiter } from "../../shared/middleware/rateLimiter.js";
+import { loginLimiter, refreshLimiter } from "../../shared/middleware/rateLimiter.js";
 import { validateRequest } from "../../shared/middleware/validateRequest.js";
 import { loginSchema } from "./auth.schema.js";
 
@@ -12,7 +12,7 @@ router.post(
   validateRequest(loginSchema),
   authController.login,
 );
-router.get("/logout", authController.logout);
-router.get("/refresh", authController.refresh);
+router.post("/logout", authController.logout);
+router.post("/refresh", refreshLimiter, authController.refresh);
 
 export { router as authRouter };

@@ -47,6 +47,8 @@ sequenceDiagram
 | Limiter | Limit | Route |
 |---------|-------|-------|
 | `loginLimiter` | 10 per 15 min | `POST /api/login` |
+| `refreshLimiter` | 30 per min | `POST /api/refresh` |
+| `searchLimiter` | 60 per min | `GET /api/search` |
 | `smartSearchLimiter` | 10 per min | `POST /api/smart-search` |
 | `heartbeatLimiter` | 30 per min | `POST /api/analytics/heartbeat` |
 
@@ -56,7 +58,7 @@ Exceeding a limit returns 429 with a `{ message }` body.
 
 - **Helmet**: CSP only in production; `crossOriginResourcePolicy` is `cross-origin` so the client can load `/uploads` images.
 - **Body size**: JSON and urlencoded bodies are capped at 1 MB.
-- **Uploads** (`multerConfig.js`): JPEG, PNG and WebP only (checked by the client-sent MIME type), 10 MB max, stored in `src/uploads` with a random file name.
+- **Uploads** (`multerConfig.js`, `file.service.js`, `image.service.js`): JPEG, PNG and WebP only, 10 MB max. File extensions are derived from the allowlisted MIME type (never from the client filename), uploaded files are verified by magic bytes before saving, and `/uploads` is served with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; sandbox`.
 - **Visitor cookie**: `obrok_vid`, httpOnly, `sameSite=lax`, 90 days. See [Analytics](/backend/modules/analytics).
 
 ### Error Mapping (`errorHandler.js`)
@@ -84,7 +86,6 @@ Exceeding a limit returns 429 with a `{ message }` body.
 
 ## Risks and Trade-offs
 
-- Two admin checks exist: `verifyAdmin` (role claim) and `verifyAdminUser` (username equals `ADMIN_USERNAME`). Analytics export uses the stricter one; everything else accepts any user with role `admin`.
+- Two admin checks exist: `verifyAdmin` (role claim) and `verifyAdminUser` (username equals `ADMIN_USERNAME`). Analytics export requires both; everything else accepts any user with role `admin`.
 - Rate limits are in memory, so they reset on restart and assume a single API process.
-- Upload type checking trusts the MIME type the client sends; file contents are not inspected.
 - Requests without an `Origin` header pass CORS by design, so non-browser clients rely entirely on JWT checks.

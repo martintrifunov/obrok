@@ -45,6 +45,12 @@ const prepareVectorIndex = async () => {
 };
 
 const start = async () => {
+  for (const key of ["DATABASE_URI", "ACCESS_TOKEN_SECRET", "REFRESH_TOKEN_SECRET"]) {
+    if (!process.env[key]?.trim()) {
+      throw new Error(`${key} must be set.`);
+    }
+  }
+
   await mongoose.connect(process.env.DATABASE_URI);
   console.log("Connected to MongoDB");
 
