@@ -110,7 +110,7 @@ export class SearchService {
 
   /** Nearest products across the catalogue that are still sold somewhere. */
   async #nearestPriced(queryEmbedding, k) {
-    const nearest = this.vectorIndex.search(queryEmbedding, { k });
+    const nearest = await this.vectorIndex.search(queryEmbedding, { k });
     const priced = new Set(await this.searchRepository.keepPriced(nearest.map((h) => h.productId)));
     return nearest.filter((h) => priced.has(h.productId));
   }
@@ -121,7 +121,7 @@ export class SearchService {
    */
   async #vectorSearch(queryEmbedding, marketId, keywordHits) {
     const hits = marketId
-      ? this.vectorIndex.search(queryEmbedding, {
+      ? await this.vectorIndex.search(queryEmbedding, {
         k: VECTOR_LIMIT,
         productIds: await this.searchRepository.findMarketProductIds(marketId),
       })
@@ -129,7 +129,7 @@ export class SearchService {
 
     const seen = new Set(hits.map((h) => h.productId));
     const unscored = keywordHits.map((h) => h.productId).filter((id) => !seen.has(id));
-    const extra = this.vectorIndex.search(queryEmbedding, { k: unscored.length, productIds: unscored });
+    const extra = await this.vectorIndex.search(queryEmbedding, { k: unscored.length, productIds: unscored });
     return [...hits, ...extra].sort((a, b) => b.score - a.score);
   }
 

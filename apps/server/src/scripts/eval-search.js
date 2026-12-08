@@ -195,6 +195,7 @@ async function main() {
     fs.writeFileSync(jsonOut, JSON.stringify({ search, ingredients, meals, calls }, null, 2));
     console.log(`Saved ${jsonOut}`);
   }
+  await vectorIndex.close();
   await mongoose.disconnect();
 }
 
