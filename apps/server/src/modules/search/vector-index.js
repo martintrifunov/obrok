@@ -262,7 +262,12 @@ export class VectorIndex {
     if (rows && rows.buffer instanceof ArrayBuffer) transferList.push(rows.buffer);
     const hits = await new Promise((resolve, reject) => {
       slot.pending.set(id, { resolve, reject });
-      slot.worker.postMessage({ type: "search", id, query, k, rows }, transferList);
+      try {
+        slot.worker.postMessage({ type: "search", id, query, k, rows }, transferList);
+      } catch (err) {
+        slot.pending.delete(id);
+        reject(err);
+      }
     });
 
     return hits.map(({ row, score }) => ({ productId: idsSnapshot[row], score }));
