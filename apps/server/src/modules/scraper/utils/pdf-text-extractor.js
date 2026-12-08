@@ -44,6 +44,8 @@ const parseLiteralBytes = (raw) => {
 
 // A bfrange covering more codes than this is malformed (or hostile); skip it.
 const MAX_BFRANGE_SPAN = 0x10000;
+const MAX_CMAP_DEST_HEX_LEN = 64;
+const MAX_OPERAND_STACK = 1024;
 
 /**
  * @param {string} hex
@@ -71,7 +73,7 @@ export const parseToUnicodeCMap = (text, keyLen) => {
 
   for (const block of text.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
     for (const m of block[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]*)>/g)) {
-      if (!m[2]) continue;
+      if (!m[2] || m[2].length > MAX_CMAP_DEST_HEX_LEN) continue;
       charMap.set(key(parseInt(m[1], 16)), unitsToString(hexToCodeUnits(m[2])));
     }
   }
@@ -85,6 +87,7 @@ export const parseToUnicodeCMap = (text, keyLen) => {
       if (end < start || end - start >= MAX_BFRANGE_SPAN) continue;
 
       if (m[3] !== undefined) {
+        if (m[3].length > MAX_CMAP_DEST_HEX_LEN) continue;
         // Hex destination: each successive source code increments the last code unit.
         const units = hexToCodeUnits(m[3]);
         const last = units.length - 1;
@@ -97,7 +100,7 @@ export const parseToUnicodeCMap = (text, keyLen) => {
         // Array destination: one string per source code, in order.
         const dsts = [...m[4].matchAll(/<([0-9a-fA-F]*)>/g)].map((d) => d[1]);
         for (let i = 0; i < dsts.length && start + i <= end; i++) {
-          if (!dsts[i]) continue;
+          if (!dsts[i] || dsts[i].length > MAX_CMAP_DEST_HEX_LEN) continue;
           charMap.set(key(start + i), unitsToString(hexToCodeUnits(dsts[i])));
         }
       }
@@ -122,7 +125,9 @@ const parseCMaps = (decompressedStreams) => {
     const cmapName = nameMatch[1];
 
     const codeSpaceMatch = text.match(/begincodespacerange\s*<([0-9a-fA-F]+)>/);
-    const keyLen = codeSpaceMatch ? codeSpaceMatch[1].length / 2 : 1;
+    const keyLen = codeSpaceMatch
+      ? Math.max(1, Math.floor(codeSpaceMatch[1].length / 2))
+      : 1;
 
     const charMap = parseToUnicodeCMap(text, keyLen);
     if (charMap.size > 0) result.set(cmapName, { keyLen, map: charMap });
@@ -192,6 +197,10 @@ const parseContentItems = (content, fontCMapIndex) => {
   let currentCMap = null;
   let currentKeyLen = 1;
   const stack = [];
+  const pushOperand = (operand) => {
+    if (stack.length >= MAX_OPERAND_STACK) stack.shift();
+    stack.push(operand);
+  };
 
   const skipWS = () => {
     while (i < len && " \t\r\n\f".includes(content[i])) i++;
@@ -269,12 +278,12 @@ const parseContentItems = (content, fontCMapIndex) => {
       let name = "";
       while (i < len && !/[\s\t\r\n\f()[\]{}<>/]/.test(content[i]))
         name += content[i++];
-      stack.push({ type: "name", value: name });
+      pushOperand({ type: "name", value: name });
       continue;
     }
 
     if (ch === "(") {
-      stack.push({ type: "bytes", value: readLiteral() });
+      pushOperand({ type: "bytes", value: readLiteral() });
       continue;
     }
 
@@ -288,10 +297,10 @@ const parseContentItems = (content, fontCMapIndex) => {
             if (depth === 0) break;
           } else i++;
         }
-        stack.push({ type: "dict" });
+        pushOperand({ type: "dict" });
         continue;
       }
-      stack.push({ type: "bytes", value: readHex() });
+      pushOperand({ type: "bytes", value: readHex() });
       continue;
     }
 
@@ -313,7 +322,7 @@ const parseContentItems = (content, fontCMapIndex) => {
           arr.push({ type: "num", value: readNumber() });
         } else { i++; }
       }
-      stack.push({ type: "arr", value: arr });
+      pushOperand({ type: "arr", value: arr });
       continue;
     }
 
@@ -322,7 +331,7 @@ const parseContentItems = (content, fontCMapIndex) => {
       (ch >= "0" && ch <= "9") ||
       (ch === "." && i + 1 < len && content[i + 1] >= "0" && content[i + 1] <= "9")
     ) {
-      stack.push({ type: "num", value: readNumber() });
+      pushOperand({ type: "num", value: readNumber() });
       continue;
     }
 

@@ -116,4 +116,14 @@ describe("parseToUnicodeCMap", () => {
   it("returns an empty map when there are no mappings", () => {
     expect(parseToUnicodeCMap(cmap(""), 1).size).toBe(0);
   });
+
+  it("skips excessively long CMap destinations without overflowing the stack", () => {
+    const hugeDest = "0041".repeat(50_000);
+    const map = parseToUnicodeCMap(
+      cmap(`2 beginbfchar\n<01> <${hugeDest}>\n<02> <0042>\nendbfchar`),
+      1,
+    );
+    expect(map.has("01")).toBe(false);
+    expect(map.get("02")).toBe("B");
+  });
 });
